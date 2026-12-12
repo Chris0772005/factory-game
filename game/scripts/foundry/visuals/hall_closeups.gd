@@ -40,7 +40,15 @@ func _stage() -> void:
 	cam.add_child(OutlinePass.create())
 	cam.make_current()
 	var f := furnace.global_position
-	var crucible: Crucible = get_tree().get_first_node_in_group(&"crucibles")
+	# A second, cold crucible on the floor in front of the furnace, to be seen whole.
+	world.spawn_entity({type = "crucible", pos = f + Vector3(0.9, 0.05, 1.3)})
+	await _frames(2)
+	var crucible: Crucible = null
+	for c: Crucible in get_tree().get_nodes_in_group(&"crucibles"):
+		if c.global_position.distance_to(f + Vector3(0.9, 0.05, 1.3)) < 0.5:
+			crucible = c
+	if crucible == null:
+		crucible = get_tree().get_first_node_in_group(&"crucibles")
 	var m := mold.global_position
 	var views := {
 		"furnace": [f + Vector3(1.9, 1.6, 2.2), f + Vector3(0.25, 0.55, 0)],
@@ -48,7 +56,7 @@ func _stage() -> void:
 		"rim": [f + Vector3(0.55, 1.35, 0.85), f + Vector3(-0.1, 0.65, -0.1)],
 		"bellows": [f + Vector3(1.9, 0.95, 1.1), f + Vector3(1.0, 0.15, 0)],
 		"flue": [f + Vector3(-1.4, 1.7, -1.6), f + Vector3(0, 1.2, -0.6)],
-		"crucible": [crucible.global_position + Vector3(0.6, 0.8, 0.9), crucible.global_position + Vector3(0, 0.2, 0)],
+		"crucible": [crucible.global_position + Vector3(0.55, 0.55, 0.75), crucible.global_position + Vector3(0, 0.22, 0)],
 		"mold": [m + Vector3(1.4, 1.5, 1.8), m + Vector3(0, 0.35, 0)],
 		"mold_top": [m + Vector3(0.3, 2.0, 1.0), m + Vector3(0, 0.35, 0)],
 		"break": [m + Vector3(1.6, 1.4, 2.4), m + Vector3(0, 0.6, 0)],
@@ -62,6 +70,10 @@ func _stage() -> void:
 			await _frames(9)
 		else:
 			await _frames(12)
+		# Only the hall: no HUD, letters or menus over the picture.
+		for layer: CanvasLayer in get_tree().root.find_children("*", "CanvasLayer", true, false):
+			layer.visible = false
+		await _frames(1)
 		get_viewport().get_texture().get_image().save_png(_out.path_join("hall_%s.png" % name))
 		print("Saved shot ", name)
 	get_tree().quit()

@@ -30,7 +30,7 @@ BED = Vector((1.5, 0.45, 1.1))
 WALL = 0.08
 RIM = 0.06
 CLODS = 13
-SLAB = 0.09  # thickness of the sand layer that breaks out
+SLAB = 0.14  # thickness of the sand layer that breaks out
 
 random.seed(2512)
 K.reset()
@@ -136,16 +136,18 @@ def clod(seeds, i):
         geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
         bmesh.ops.bisect_plane(bm, geom=geom, plane_co=mid + Vector((0, top - SLAB / 2, 0)), plane_no=n, clear_outer=True)
         bmesh.ops.holes_fill(bm, edges=bm.edges[:], sides=0)
+    # Round the broken lumps (smoothed subdivision), then roughen them: the rammed top a little, the
+    # fracture faces and the crumbling underside a lot.
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
-    for _ in range(2):
-        bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if e.calc_length() > 0.035], cuts=1, use_grid_fill=True)
+    for _ in range(3):
+        bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if e.calc_length() > 0.03], cuts=1, smooth=0.12,
+            use_grid_fill=True)
         bmesh.ops.triangulate(bm, faces=bm.faces[:])
-    bmesh.ops.triangulate(bm, faces=bm.faces[:])
-    # Roughen the broken faces more than the rammed top; crumble the underside.
     for v in bm.verts:
         p = v.co
-        amp = 0.004 if p.y > top - 0.004 else 0.012
-        v.co = p + Vector((K.noise3(p, 18, i), K.noise3(p, 18, i + 0.5) * 0.6, K.noise3(p, 18, i + 0.9))) * amp
+        amp = 0.005 if p.y > top - 0.006 else 0.02
+        v.co = p + Vector((K.noise3(p, 11, i), K.noise3(p, 11, i + 0.5) * 0.7, K.noise3(p, 11, i + 0.9))) * amp
+        v.co += Vector((K.noise3(p, 40, i + 3), K.noise3(p, 40, i + 4), K.noise3(p, 40, i + 5))) * amp * 0.4
     centre = sum((v.co for v in bm.verts), Vector()) / len(bm.verts)
     part = K.Part()
     part.add(bm, seed=random.random())

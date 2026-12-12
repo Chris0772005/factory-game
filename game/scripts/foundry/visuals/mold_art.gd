@@ -100,8 +100,9 @@ func shatter() -> void:
 	for name: String in model:
 		if name.begins_with("clod_"):
 			pieces.append(model[name])
-	clods.call(&"spray", _bed, StationKit.surface("loose_sand", {base_color = Color("#c9a774"), macro = 0.12, grain = 0.12,
-		contact_dark = 0.15, roughness_base = 0.97, noise_scale = 3.0}), pieces)
+	# Rammed sand broken out in lumps: the sand scan in the lumps' own space (they spin as they fly).
+	clods.call(&"spray", _bed, StationKit.clay("broken_sand", {body_color = Color("#c8b28a"), glaze = 0.0, cracks = 0.0,
+		soot = 0.0, roughness_base = 0.97, noise_scale = 3.0}), pieces)
 
 
 ## Riser cup at the front-right corner of the bed: a collar of rammed sand
