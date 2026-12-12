@@ -1,20 +1,18 @@
 class_name FurnaceArt
 extends Node3D
 ## Look of the backyard bucket furnace, the hero prop of the yard (Art Bible
-## 10.4): a scorched, re-used oil drum with rolled hoops, rivets and a weld
-## seam; a cracked refractory lining that glows from the hearth up; a
-## charcoal bed; a brick skirt; a stovepipe flue with rain cap and smoke; the
-## lid leaning against the drum; and a pleated-leather foot bellows feeding
-## the tuyere. Purely visual: Furnace keeps its collision ring and gameplay.
+## 10.4): a scorched, re-used oil drum with rolled hoops and a welded seam; a
+## cracked refractory lining that glows from the hearth up; a charcoal bed;
+## two courses of bricks; a stovepipe flue with rain cap and smoke; the lid
+## open on its hinge; and a pleated-leather foot bellows feeding the tuyere. Purely visual: Furnace keeps its collision ring and gameplay.
 ## `update()` drives glow, smoke and the bellows from the furnace state.
 ## The shapes are a model made in Blender (tools/blender/drum_furnace.py, MODEL): drum with sheet
 ## thickness, hoops, chimes and a welded seam; troweled lining; two courses of bricks; crimped stovepipe
 ## with a gored elbow and a rain cap; the lid open on its hinge; tuyere; the bellows' boards. The game
 ## puts its scans on them; coals, smoke, the leather and the small parts (MachineDetail) are made here.
 
+## Drum radius of the model (tools/blender/drum_furnace.py); the collar bolts follow its curve.
 const DRUM_R := 0.5
-const TOP := 0.766
-const LINING_IN := 0.405
 const HEARTH := 0.12
 const STACK_TOP := 2.3
 ## Flue stack position (local x, z): it leaves the drum at the back (-z).
@@ -188,7 +186,7 @@ func _make_smoke() -> GPUParticles3D:
 
 
 ## The lid stands open on its hinge at the -x side of the rim, its cracked clay
-## underside towards the mouth. `_lid` turns about the hinge pin (rotation.z 0 = open).
+## underside towards the mouth. `_lid` sits on the hinge pin (rotation.z 0 = open); nothing turns it yet.
 func _lid_art() -> void:
 	var lid_paint := StationKit.metal("lid", {paint_color = Color("#3e5862"), paint = 0.6, rust = 0.35, soot = 0.75,
 		soot_bottom = -0.02, soot_top = 0.06, dents = 0.5})
@@ -231,18 +229,22 @@ func _details(bellows: Node3D) -> void:
 	var d := MachineDetail.Parts.new()
 	var x := STACK_XZ.x
 	var z := STACK_XZ.y
-	# The collar sits on the back of the drum (its face lies 11 mm proud of the shell).
-	MachineDetail.bolt_circle(d, Vector3(x, 0.6, -0.511), Vector3.FORWARD, 0.0785, 6, 0.014, true)
+	# The collar sits on the back of the drum, bent to its curve; the bolts follow the bend.
+	for i in 6:
+		var a := TAU * i / 6.0
+		var bx := cos(a) * 0.0785
+		var bend := DRUM_R - sqrt(DRUM_R * DRUM_R - bx * bx)
+		MachineDetail.bolt(d, Vector3(x + bx, 0.6 + sin(a) * 0.0785, -0.511 + bend), Vector3.FORWARD, 0.014, true)
 	# Each joint band of the stack is a clamp: two ears at the front, a bolt through them.
 	for y: float in [1.15, 1.75, STACK_TOP - 0.02]:
 		d.dark.append(EnvMesh.piece(EnvMesh.box(Vector3(0.036, 0.026, 0.03), 0.004), Transform3D(Basis(), Vector3(x, y, z + 0.086)), 0.4))
 		MachineDetail.bolt(d, Vector3(x + 0.018, y, z + 0.088), Vector3.RIGHT, 0.014, true)
 		MachineDetail.bolt(d, Vector3(x - 0.018, y, z + 0.088), Vector3.LEFT, 0.014, true)
-	MachineDetail.weld_ring(d, Vector3(0.497, 0.195, 0), Vector3.RIGHT, 0.039, 0.009)
+	MachineDetail.weld_ring(d, Vector3(0.508, 0.195, 0), Vector3.RIGHT, 0.039, 0.009)
 	for s: float in [-1.0, 1.0]:
 		for bz: float in [-0.085, 0.085]:
 			for by: float in [0.572, 0.598]:
-				MachineDetail.rivet(d, Vector3(s * 0.511, by, bz), Vector3(s, 0, 0), 0.012, true)
+				MachineDetail.rivet(d, Vector3(s * 0.514, by, bz), Vector3(s, 0, 0), 0.012, true)
 	MachineDetail.commit(self, d)
 	# The plate faces the side one works from (+z), a little toward the lid, between the two hoops.
 	var a := deg_to_rad(-22.0)

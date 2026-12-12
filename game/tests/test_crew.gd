@@ -69,11 +69,14 @@ func _run() -> void:
 		in_turn = in_turn and _steps[i] != _steps[i - 1]
 	_check(in_turn, "running plants the feet in turn (%d steps in 2.5 s)" % _steps.size())
 	# Carrying: the wrists come to where the load is held.
+	# The crucible's grips, as the worker stand-in works them out from the pot's measures.
+	var reach := CrucibleArt.LUG_X + CrucibleArt.HANDLE_LEN * 0.65
+	var pot_at := Vector3(0, 0.55, 0.64)
 	var holds := {
 		"a load held out at chest height": {at = Vector3(0, 1.14, 0.8), bent = true},
 		"a load held low, the eyes down": {at = Vector3(0, 0.55, 0.72)},
 		"a load held high, the eyes up": {at = Vector3(0, 1.59, 0.72)},
-		"the crucible by its two handles": {at = Vector3(0, 0.55, 0.64), grips = [Vector3(-0.3715, 0.805, 0.64), Vector3(0.3715, 0.805, 0.64)]},
+		"the crucible by its two handles": {at = Vector3(0, 0.55, 0.64), grips = [pot_at + Vector3(-reach, CrucibleArt.BAND_Y, 0), pot_at + Vector3(reach, CrucibleArt.BAND_Y, 0)]},
 		"the sledgehammer by its shaft": {at = Vector3(0, 1.14, 0.8), grips = [Vector3(0, 1.22, 0.8), Vector3(0, 1.37, 0.8)], shaft = true},
 	}
 	for label: String in holds:

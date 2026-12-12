@@ -3,7 +3,7 @@ frame (metres, Y up, +Z towards the viewer) so the numbers match the station scr
 mesh for one material of the game. The game keeps its own scan shaders (station_metal, station_clay, env_wood,
 station_leather, ...), which lay the scan on from three sides in the object's own space; they need from the
 model only the shape, the normals and, per vertex, COLOR = (seed, grain axis x, y, z) * 0.5 + 0.5 as
-EnvMesh.merge writes it. Leather keeps its UVs (UV.y 0 at the base board, 1 at the top board).
+EnvMesh.merge writes it. The bellows leather is not in the model; Godot builds it (it needs its UVs for the fold shader).
 
     PYTHONPATH=<dir with bpy> python3 tools/blender/<model>.py
 
@@ -271,6 +271,8 @@ class Part:
         bm.to_mesh(mesh)
         bm.free()
         mesh.color_attributes.active_color = mesh.color_attributes["Color"]
+        # The glTF exporter takes the colour set for rendering, not the one active for painting.
+        mesh.color_attributes.render_color_index = mesh.color_attributes.active_color_index
         for poly in mesh.polygons:
             poly.use_smooth = True
         mesh.set_sharp_from_angle(angle=math.radians(smooth_angle))
@@ -290,11 +292,13 @@ def empty(name, origin=(0, 0, 0)):
 
 
 def export_glb(path, copyright=""):
-    """All objects as one GLB (Y up); COLOR_0 carries seed and grain axis, TEXCOORD_0 the leather's UVs.
+    """All objects as one GLB (Y up); COLOR_0 carries seed and grain axis.
+    Blender 5.3 writes the render colour set (see Part.commit) only with export_active_vertex_color_when_no_material.
     No materials: the game puts its own on."""
     bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB", export_yup=True, export_apply=True,
         export_cameras=False, export_lights=False, export_animations=False, export_materials="NONE",
-        export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_copyright=copyright)
+        export_vertex_color="ACTIVE", export_all_vertex_colors=False,
+        export_active_vertex_color_when_no_material=True, export_copyright=copyright)
 
 
 def stats():

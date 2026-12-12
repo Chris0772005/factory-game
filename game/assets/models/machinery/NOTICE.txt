@@ -39,3 +39,6 @@ the author's.
 
 skip_skip_1001_baseColor.jpg, skip_skip_1001_metallicRoughness.jpg and skip_skip_1001_normal.jpg are those maps,
 extracted from skip.glb by Godot's importer: same author and licence as skip.glb.
+
+drum_furnace.glb, crucible.glb, mold_box.glb: own work of this project, built procedurally by
+tools/blender/drum_furnace.py, crucible.py and mold_box.py (no outside models, textures or scans in them).

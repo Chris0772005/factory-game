@@ -52,6 +52,12 @@ K.reset()
 
 # ------------------------------------------------------------------ drum
 
+# (angle, y or None for the full height, radius in m) of the sheet kept free of dents: the maker's plate
+# (furnace_art.gd, -22 deg), the seam strip, the flue collar, the bail lugs and the tuyere flange.
+FLAT_PATCHES = ((math.radians(-22.0), 0.375, 0.10), (SEAM_A, None, 0.02), (math.pi, 0.6, 0.10),
+    (math.pi / 2, 0.585, 0.11), (-math.pi / 2, 0.585, 0.11), (math.pi / 2, 0.195, 0.07))
+
+
 def drum_dents(p, a, i):
     """Low dents in the sheet (a drum that has been rolled about and kicked); none at the chimes and hoops,
     which are stiff."""
@@ -61,9 +67,15 @@ def drum_dents(p, a, i):
     if stiff < 0.025 or y < 0.0:
         return p
     fade = min(1.0, (stiff - 0.025) / 0.04)
+    # Where something sits on the sheet it stays true, so nothing floats or sinks in.
+    for pa, py, pr in FLAT_PATCHES:
+        da = (a - pa + math.pi) % (2 * math.pi) - math.pi
+        dist = math.hypot(da * DRUM_R, 0.0 if py is None else y - py)
+        if dist < pr + 0.04:
+            fade *= max(0.0, (dist - pr) / 0.04)
     d = K.noise3((math.sin(a) * 2.2, y * 3.0, math.cos(a) * 2.2), 1.0, 3.0) * 0.006
-    # Two real knocks: one on the front, one by the seam.
-    for ka, ky, kr, depth in ((-0.4, 0.38, 0.09, 0.011), (2.4, 0.62, 0.07, 0.008)):
+    # Two real knocks: one on the front (beside the maker's plate), one by the seam.
+    for ka, ky, kr, depth in ((0.55, 0.40, 0.09, 0.011), (2.4, 0.62, 0.07, 0.008)):
         da = (a - ka + math.pi) % (2 * math.pi) - math.pi
         dist = math.hypot(da * DRUM_R, y - ky)
         if dist < kr:
@@ -239,7 +251,7 @@ def bricks():
 # ------------------------------------------------------------------ flue
 
 def pipe_section(y0, y1, r=PIPE_R, crimp_top=True):
-    """Stovepipe section along +Y: thin wall, a rolled bead near the bottom and a crimped (corrugated, narrower)
+    """Stovepipe section along +Y: thin wall and a crimped (corrugated, narrower)
     top end that slides into the next section."""
     t = 0.0012
     prof = [(r, y0), (r, y1 - (0.045 if crimp_top else 0.0))]
@@ -269,8 +281,12 @@ def flue():
     part.add(horiz, K.xform((x, 0.6, -0.40), K.rot_x(-math.pi / 2)), seed=0.4)
     collar = K.lathe([(PIPE_R, -0.012), (0.095, -0.012), (0.097, 0.0), (0.095, 0.004), (PIPE_R + 0.002, 0.006)], 40)
     K.bevel(collar, 0.0015, 1)
-    part.add(collar, K.xform((x, 0.6, -0.505), K.rot_x(-math.pi / 2)), seed=0.45)
-    # Four-gore elbow: five short mitred pieces turning the pipe from -Z to +Y, a seam at each mitre.
+    # The collar is bent to the drum's curve (a flat ring would gape at the sides).
+    collar.transform(K.xform((x, 0.6, -0.505), K.rot_x(-math.pi / 2)))
+    for v in collar.verts:
+        v.co.z += DRUM_R - math.sqrt(max(DRUM_R ** 2 - v.co.x ** 2, 0.0))
+    part.add(collar, seed=0.45)
+    # Four-gore elbow: four mitred gores turning the pipe from -Z to +Y, a seam at each of the five joints.
     c = Vector((x, 0.6 + bend, z + bend))
     pts = []
     for k in range(5):
@@ -278,8 +294,8 @@ def flue():
         pts.append(c + Vector((0, -math.cos(ang), -math.sin(ang))) * bend)
     gores = pts + [Vector((x, 0.6 + bend + 0.02, z))]
     part.add(K.tube(gores, PIPE_R, 40, caps=False), seed=0.42)
-    for k in range(1, 5):
-        ang = math.pi / 2 * (k - 0.5) / 4
+    for k in range(5):
+        ang = math.pi / 2 * k / 4
         mid = c + Vector((0, -math.cos(ang), -math.sin(ang))) * bend
         tangent = Vector((0, math.sin(ang), -math.cos(ang)))
         seam = K.torus(PIPE_R + 0.001, 0.0022, 40, 6)
@@ -332,7 +348,8 @@ def lid():
     handle = K.arc_points((0, y0 + 0.074, 0), (math.cos(0.4), 0, -math.sin(0.4)), (0, 1, 0), 0.1, 0.0, math.pi, 14)
     steel.add(K.tube(handle, 0.011, 10), frame, seed=0.1)
     hx, hy = LID_HINGE
-    for z in (-0.16, 0.16):
+    # Straps and curls sit inside the drum's knuckles (z +-0.16) on the same pin.
+    for z in (-0.10, 0.10):
         strap = K.box((0.2, 0.006, 0.04))
         K.bevel(strap, 0.002, 1)
         steel.add(strap, frame @ K.xform((hx + 0.11, y0 + 0.077, z)), seed=0.2)
@@ -396,7 +413,7 @@ def bellows_top():
     part = K.Part()
     plank_board(part, BOARD, (hx + BOARD[0] * 0.5 + 0.005, hy + BOARD[1] * 0.5, 0), 2, 3.0)
     # A cleat across the end under the foot, where the boards are held together.
-    cleat = K.box((0.04, 0.018, BOARD[2] - 0.03))
+    cleat = K.box((0.04, 0.018, BOARD[2] - 0.05))  # a little narrower than the leather
     K.bevel(cleat, 0.003, 2)
     part.add(cleat, K.xform((hx + BOARD[0] - 0.05, hy - 0.009, 0)), axis=(0, 0, 1))
     ob = part.commit("bellows_top", 40, origin=(hx, hy, 0))

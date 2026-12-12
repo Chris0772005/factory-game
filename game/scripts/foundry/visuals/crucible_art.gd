@@ -8,7 +8,7 @@ extends Node3D
 ## temperature) and a warm light over hot melt. Lives under the crucible's
 ## tilt pivot, so it tips with the pour; visual only.
 ## The shapes are a model made in Blender (tools/blender/crucible.py, MODEL): pot with wall thickness,
-## spout, knocks in the rim and glaze drips; forged band with forked lugs; handles with an eye on the
+## spout, knocks in the rim; a glaze collar under the rim with drips (own material, the shell paints none); forged band with forked lugs; handles with an eye on the
 ## lug's pin, ferrule and turned grip. The dial and its needle are made here.
 
 ## Inner wall (y, radius), for sizing the melt disc at a fill height.
@@ -34,9 +34,13 @@ func build() -> void:
 		return
 	_shell = StationKit.unique("station_clay", {body_color = Color("#4a4447"), glaze_color = Color("#8f877c"), glaze = 0.45,
 		glaze_top = 0.43, cracks = 0.3, soot = 0.5, soot_from = 0.22, soot_to = 0.0, roughness_base = 0.84,
-		glow_from = 0.0, glow_to = 0.16, glow_scale = 0.35, inner_dark = 0.65})
+		glow_from = 0.0, glow_to = 0.16, glow_scale = 0.35, inner_dark = 0.65, drip_amount = 0.0})
 	var model := StationModel.parts(MODEL)
 	StationModel.add(self, model, "crucible_shell", _shell)
+	# The glaze that ran down from under the rim (collar and drips are part of the model).
+	var glaze := StationKit.clay("crucible_glaze", {body_color = Color("#6a6150"), glaze = 0.0, cracks = 0.15, soot = 0.5,
+		soot_from = 0.22, soot_to = 0.0, roughness_base = 0.3})
+	StationModel.add(self, model, "crucible_glaze", glaze)
 	# Pale steel shank and handles: the frame reads apart from the dark graphite pot.
 	var iron := StationKit.metal("shank", {steel_color = Color("#8e969c"), rust = 0.2, dents = 0.3, metallic_steel = 0.6,
 		roughness_steel = 0.5, soot = 0.25, soot_bottom = 0.0, soot_top = 0.35})

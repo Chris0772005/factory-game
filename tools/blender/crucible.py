@@ -6,10 +6,10 @@ band with two forked lugs, the thermometer housing; two handles on hinge pins in
 eye round the pin, an iron ferrule, a turned wooden grip). Carried level, the handles are the trunnions the
 pot tips about.
 
-Sizes are those of crucible_art.gd (PROFILE, INNER, BAND_Y, LUG_X, HANDLE_LEN, SPOUT), so the melt and the
-hands stay where the game puts them. Objects:
+Sizes are those of crucible_art.gd (INNER, BAND_Y, LUG_X, HANDLE_LEN), so the melt and the hands stay where the
+game puts them; the outer profile and the spout live only here now. Objects:
 
-  crucible_shell (clay-graphite)   crucible_shank (steel band, lugs, pins, thermometer housing)
+  crucible_shell (clay-graphite)   crucible_glaze (collar and drips)   crucible_shank (steel band, lugs, pins, thermometer housing)
   handle_iron, handle_grip         one handle, local to its hinge (origin), pointing along +x
 
     PYTHONPATH=<bpy env> python3 tools/blender/crucible.py
@@ -26,7 +26,7 @@ from mathutils import Vector  # noqa: E402
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "game/assets/models/machinery/crucible.glb"
 
-# Outside of the pot, then rim, then the inside (radius, y) as in crucible_art.gd, with more points.
+# Outside of the pot, then rim, then the inside (radius, y); INSIDE matches crucible_art.gd INNER from y 0.1 up.
 OUTER = [(0.0, 0.0), (0.12, 0.0), (0.138, 0.003), (0.15, 0.011), (0.156, 0.022), (0.158, 0.03), (0.164, 0.06),
     (0.172, 0.095), (0.18, 0.13), (0.19, 0.175), (0.198, 0.22), (0.205, 0.27), (0.211, 0.32), (0.218, 0.38)]
 RIM = [(0.224, 0.388), (0.23, 0.396), (0.233, 0.405), (0.233, 0.414), (0.229, 0.424), (0.219, 0.431), (0.2, 0.432),
@@ -50,7 +50,7 @@ def outer_radius(y):
 
 
 def spout(p, a):
-    """Rim pulled out into a spout towards +z (crucible_art.gd _spout)."""
+    """Rim pulled out into a spout towards +z."""
     w = min(1.0, max(0.0, (p.y - 0.33) / 0.1))
     w = w * w * (3 - 2 * w)
     g = max(math.cos(a), 0.0) ** 8
@@ -58,12 +58,22 @@ def spout(p, a):
     return p + Vector((math.sin(a), 0, math.cos(a))) * SPOUT * k + Vector((0, 0.012 * k, 0))
 
 
+def wobble(a, y):
+    """How far the hand-made pot is out of round at angle a, height y (m, +-2.5 mm)."""
+    return K.noise3((math.sin(a) * 1.6, y * 4.0, math.cos(a) * 1.6), 1.0, 2.0) * 0.0025
+
+
+def surface_radius(a, y):
+    """Outside of the pot as built (before the spout), so the glaze lies on it."""
+    return outer_radius(y) + wobble(a, y)
+
+
 def shell_shape(p, a, i):
     """Spout, a pot that is not quite round (pressed by hand, fired, used), and two knocks in the rim."""
     p = Vector(p)
     r = math.hypot(p.x, p.z)
     if r > 1e-6:
-        d = K.noise3((math.sin(a) * 1.6, p.y * 4.0, math.cos(a) * 1.6), 1.0, 2.0) * 0.0025
+        d = wobble(a, p.y)
         if p.y > 0.395:
             for ka, kw, kd in ((2.2, 0.16, 0.006), (-1.9, 0.11, 0.004)):
                 da = (a - ka + math.pi) % (2 * math.pi) - math.pi
@@ -77,33 +87,56 @@ def shell_shape(p, a, i):
 def shell():
     part = K.Part()
     part.add(K.lathe(OUTER + RIM + INSIDE, 72, shell_shape), seed=0.4)
-    # Glaze that ran down the outside in the kiln: drips from under the rim, a bead at each end.
-    for n in range(13):
-        a = random.uniform(-math.pi, math.pi)
-        if math.cos(a) > 0.8:
-            continue  # not over the spout
-        length = random.uniform(0.03, 0.16)
-        y0 = 0.392
-        pts, radii = [], []
-        steps = 8
-        for k in range(steps + 1):
-            t = k / steps
-            y = y0 - length * t
-            wob = K.noise3((a * 3, y * 30, 0), 1.0, n) * 0.012 * t
-            aa = a + wob
-            r = outer_radius(y) + 0.0005
-            pts.append(Vector((math.sin(aa) * r, y, math.cos(aa) * r)))
-            radii.append(0.0055 + 0.002 * math.sin(math.pi * t) + (0.003 if k == steps else 0.0))
-        drip = K.tube(pts, 0.004, 8, radii=radii)
-        # Flatten against the pot: squash along the surface normal.
-        nrm = Vector((math.sin(a), 0, math.cos(a)))
-        for v in drip.verts:
-            off = (v.co - Vector((0, v.co.y, 0)))
-            radial = off.dot(nrm)
-            r = outer_radius(v.co.y)
-            v.co = v.co - nrm * (radial - r) * 0.8
-        part.add(drip, seed=0.42)
     return part.commit("crucible_shell", 50)
+
+
+def glaze():
+    """Glaze that ran down the outside in the kiln: a thin collar under the rim with a ragged lower edge, and
+    drips of different length and width running out of it, each ending in a bead. Its own object, so the
+    game can give it the glaze's colour and sheen."""
+    part = K.Part()
+    t = 0.0012
+
+    def ragged(p, a, i):
+        p = Vector(p)
+        if i in (0, 1):  # lower edge
+            p.y -= (0.5 + 0.5 * K.noise3((math.sin(a) * 5, 0, math.cos(a) * 5), 1.0, 3.0)) * 0.012
+        r = math.hypot(p.x, p.z)
+        want = surface_radius(a, p.y) + (t if i in (1, 2) else 0.0002)
+        s = want / r
+        return spout(Vector((p.x * s, p.y, p.z * s)), a)
+
+    collar = K.lathe([(0.21, 0.362), (0.21, 0.362), (0.22, 0.384), (0.22, 0.384)], 72, ragged)
+    part.add(collar, seed=0.4)
+    n = 0
+    while n < 20:
+        a = random.uniform(-math.pi, math.pi)
+        if math.cos(a) > 0.75:
+            continue  # not over the spout
+        n += 1
+        length = random.uniform(0.02, 0.07) if n % 3 else random.uniform(0.09, 0.17)
+        width = random.uniform(0.0035, 0.0065)
+        y0 = 0.374
+        pts, radii = [], []
+        steps = 10
+        for k in range(steps + 1):
+            tt = k / steps
+            y = y0 - length * tt
+            wob = K.noise3((a * 3, y * 25, 0), 1.0, n) * 0.02 * tt
+            aa = a + wob
+            r = surface_radius(aa, y) + 0.0004
+            pts.append(Vector((math.sin(aa) * r, y, math.cos(aa) * r)))
+            # Thick at the collar, thinning, then a bead where it stopped.
+            radii.append(width * (1.15 - 0.45 * tt) + (width * 0.7 if k >= steps - 1 else 0.0))
+        drip = K.tube(pts, width, 10, radii=radii)
+        # Lies flat on the pot: squash along the surface normal to a third of its width.
+        for v in drip.verts:
+            nrm = Vector((v.co.x, 0, v.co.z)).normalized()
+            radial = Vector((v.co.x, 0, v.co.z)).length
+            r = surface_radius(math.atan2(v.co.x, v.co.z), v.co.y)
+            v.co = v.co - nrm * (radial - r) * 0.85
+        part.add(drip, seed=0.42)
+    return part.commit("crucible_glaze", 60)
 
 
 def shank():
@@ -159,6 +192,7 @@ def handle():
 
 
 shell()
+glaze()
 shank()
 handle()
 K.stats()

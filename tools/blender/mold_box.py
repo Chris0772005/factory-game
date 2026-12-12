@@ -2,14 +2,14 @@
 
 Storyboard (approved by the user, 11.12.2026): a flask of planks (two boards a side, eased edges, a hair of a
 gap), skids underneath, iron angles on the corners with carriage bolts, two carry handles; and the rammed sand
-of the top split in Blender into 13 pieces along real fracture faces, which fly out of the box when the
+of the top (its middle, 1.1 x 0.8 m, where the hammer lands) split in Blender into 14 pieces along real fracture faces, which fly out of the box when the
 hammer breaks it open (MoldArt.shatter -> clod_spray.gd).
 
 Sizes are those of mold_box.gd and mold_art.gd: bed 1.5 x 0.45 x 1.1 (top of the sand at 0.45), walls 0.08,
 rim 0.06 above the sand. Objects:
 
   flask_wood     flask_iron
-  clod_00 .. clod_12   pieces of the sand's top layer, each with its origin at its own centre
+  clod_00 .. clod_13   pieces of the sand's top layer, each with its origin at its own centre
 
     PYTHONPATH=<bpy env> python3 tools/blender/mold_box.py
 """
@@ -29,8 +29,9 @@ OUT = ROOT / "game/assets/models/machinery/mold_box.glb"
 BED = Vector((1.5, 0.45, 1.1))
 WALL = 0.08
 RIM = 0.06
-CLODS = 13
-SLAB = 0.14  # thickness of the sand layer that breaks out
+CLODS = 14
+SLAB = 0.11  # thickness of the sand layer that breaks out
+BREAK = (1.1, 0.8)  # the part of the bed the hammer breaks up (x, z), round its middle
 
 random.seed(2512)
 K.reset()
@@ -114,8 +115,8 @@ def voronoi_cells():
         for j in range(rows):
             if len(pts) >= CLODS:
                 break
-            x = -BED.x / 2 + (i + 0.5 + random.uniform(-0.3, 0.3)) * BED.x / cols
-            z = -BED.z / 2 + (j + 0.5 + random.uniform(-0.3, 0.3)) * BED.z / rows
+            x = -BREAK[0] / 2 + (i + 0.5 + random.uniform(-0.3, 0.3)) * BREAK[0] / cols
+            z = -BREAK[1] / 2 + (j + 0.5 + random.uniform(-0.3, 0.3)) * BREAK[1] / rows
             pts.append(Vector((x, 0, z)))
     return pts[:CLODS]
 
@@ -124,7 +125,7 @@ def clod(seeds, i):
     """Cell i of the slab: the box cut by the half-way planes to every other seed, then roughened (broken sand
     has no flat faces) and its edges crumbled."""
     top = BED.y
-    bm = K.box((BED.x - 0.004, SLAB, BED.z - 0.004), (0, top - SLAB / 2, 0))
+    bm = K.box((BREAK[0], SLAB, BREAK[1]), (0, top - SLAB / 2, 0))
     me = seeds[i]
     for k, other in enumerate(seeds):
         if k == i:
