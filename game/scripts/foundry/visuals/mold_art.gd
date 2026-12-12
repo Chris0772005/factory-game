@@ -10,8 +10,12 @@ extends Node3D
 ## The flask hops and squashes when rammed and shakes when struck. A rammer
 ## or a shovel in a spare sand heap sits beside it. Visual only: MoldBox
 ## keeps its sand collider (top at BED.y) and gameplay.
+## The flask and the broken-out sand are a model made in Blender (tools/blender/mold_box.py, MODEL):
+## planks, skids, corner angles with carriage bolts, handles; the sand's top layer split into pieces
+## along fracture faces, which fly when the mold is struck open. The sand surface stays the game's.
 
 const _ClodSpray := preload("res://scripts/foundry/visuals/clod_spray.gd")
+const MODEL := "res://assets/models/machinery/mold_box.glb"
 const WALL := 0.08
 const RIM := 0.06
 ## Depth of an imprint below the sand top (cast thickness + a hair).
@@ -91,8 +95,13 @@ func shatter() -> void:
 	var clods := Node3D.new()
 	clods.set_script(_ClodSpray)
 	add_child(clods)
+	var pieces := []
+	var model := StationModel.parts(MODEL)
+	for name: String in model:
+		if name.begins_with("clod_"):
+			pieces.append(model[name])
 	clods.call(&"spray", _bed, StationKit.surface("loose_sand", {base_color = Color("#c9a774"), macro = 0.12, grain = 0.12,
-		contact_dark = 0.15, roughness_base = 0.97, noise_scale = 3.0}))
+		contact_dark = 0.15, roughness_base = 0.97, noise_scale = 3.0}), pieces)
 
 
 ## Riser cup at the front-right corner of the bed: a collar of rammed sand
@@ -225,52 +234,15 @@ static func outlines(drawing: Drawing, size: float) -> Array:
 # --- Flask -------------------------------------------------------------------
 
 func _flask(variant: int) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 900 + variant
 	var hx := _bed.x * 0.5
 	var hz := _bed.z * 0.5
-	var h := _bed.y + RIM
+	var model := StationModel.parts(MODEL)
 	var wood := StationKit.wood("flask", {base_color = Color("#9a6a46"), grain_color = Color("#5e3d29"), weathering = 0.3,
 		variation = 0.14})
-	var boards := []
-	var low := 0.26
-	for s: float in [-1.0, 1.0]:
-		for b in 2:
-			var bh := low if b == 0 else h - low
-			var y := bh * 0.5 if b == 0 else low + bh * 0.5
-			var size := Vector3(_bed.x + WALL * 2.0, bh - 0.006, WALL)
-			var basis := Basis(Vector3.UP, StationKit.jitter(rng, 0.4)) * Basis(Vector3.RIGHT, StationKit.jitter(rng, 0.6))
-			boards.append(EnvMesh.piece(EnvMesh.box(size, 0.012, 1), Transform3D(basis, Vector3(0, y, s * (hz + WALL * 0.5))), rng.randf(), Vector3.RIGHT))
-			var end_size := Vector3(WALL, bh - 0.006, _bed.z)
-			boards.append(EnvMesh.piece(EnvMesh.box(end_size, 0.012, 1), Transform3D(Basis(Vector3.FORWARD, StationKit.jitter(rng, 0.6)), Vector3(s * (hx + WALL * 0.5), y, 0)), rng.randf(), Vector3.BACK))
-	# Skids underneath, sticking out a little at the ends.
-	for z: float in [-hz + 0.1, hz - 0.1]:
-		boards.append(EnvMesh.piece(EnvMesh.box(Vector3(_bed.x + 0.3, 0.05, 0.08), 0.01, 1), Transform3D(Basis(), Vector3(0, 0.025, z)), rng.randf(), Vector3.RIGHT))
-	StationKit.add_merged(root, boards, wood)
+	StationModel.add(root, model, "flask_wood", wood)
 	var iron := StationKit.metal("flask_iron", {steel_color = Color("#3b3937"), rust = 0.6, dents = 0.3, metallic_steel = 0.55,
 		roughness_steel = 0.55})
-	var irons := []
-	var bolt := EnvMesh.sphere(0.012, 6, 3)
-	var ch := h - 0.06
-	for sx: float in [-1.0, 1.0]:
-		for sz: float in [-1.0, 1.0]:
-			var corner := Vector3(sx * (hx + WALL), 0, sz * (hz + WALL))
-			irons.append(EnvMesh.piece(EnvMesh.box(Vector3(0.09, ch, 0.006), 0.002, 1), Transform3D(Basis(), corner + Vector3(-sx * 0.045, h * 0.5, sz * 0.003))))
-			irons.append(EnvMesh.piece(EnvMesh.box(Vector3(0.006, ch, 0.09), 0.002, 1), Transform3D(Basis(), corner + Vector3(sx * 0.003, h * 0.5, -sz * 0.045))))
-			for k in 3:
-				var y := 0.08 + k * (ch - 0.06) * 0.5
-				irons.append(EnvMesh.piece(bolt, Transform3D(Basis(), corner + Vector3(-sx * 0.05, y, sz * 0.008))))
-				irons.append(EnvMesh.piece(bolt, Transform3D(Basis(), corner + Vector3(sx * 0.008, y, -sz * 0.05))))
-	# Carry handles on both ends.
-	for s: float in [-1.0, 1.0]:
-		var path := PackedVector3Array()
-		for i in 11:
-			var t := PI * i / 10.0
-			path.append(Vector3(s * (hx + WALL + 0.012 + sin(t) * 0.075), 0.35, cos(t) * 0.16))
-		irons.append(EnvMesh.piece(StationKit.tube(path, 0.014, 8), Transform3D()))
-		for z: float in [-0.16, 0.16]:
-			irons.append(EnvMesh.piece(EnvMesh.box(Vector3(0.01, 0.07, 0.05), 0.003, 1), Transform3D(Basis(), Vector3(s * (hx + WALL + 0.005), 0.35, z))))
-	StationKit.add_merged(root, irons, iron)
+	StationModel.add(root, model, "flask_iron", iron)
 	# The handles' plates are bolted through the end boards (MachineDetail, Stufe U12).
 	var d := MachineDetail.Parts.new()
 	for s: float in [-1.0, 1.0]:

@@ -1,0 +1,72 @@
+extends Node
+## The foundry corner of the scrap hall in its daylight, for judging station art where it stands in
+## the game: the corner is bought, the furnace hot, the crucible in the drum, a pattern in the first
+## mould box. Several shots in one run (one shader warm-up):
+## `-- --shots=furnace,bellows,flue,crucible,mold,mold_top,break --out=/abs/dir` -> hall_<shot>.png.
+## `break` strikes the mould open first and shoots its sand in flight. Run with `--fixed-fps 30`, so the
+## clods fly by game time and not by the software renderer's slow frames.
+
+var world: GameWorld
+var _shots: PackedStringArray = ["furnace"]
+var _out := "."
+
+
+func _ready() -> void:
+	SaveGame.disabled = true
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shots="):
+			_shots = arg.trim_prefix("--shots=").split(",")
+		elif arg.begins_with("--out="):
+			_out = arg.trim_prefix("--out=")
+	world = load("res://scenes/scrap_hall.tscn").instantiate()
+	add_child(world)
+	_stage.call_deferred()
+
+
+func _stage() -> void:
+	await get_tree().physics_frame
+	world.upgrades.load_save(["foundry_corner"])
+	await _frames(4)
+	var furnace: Furnace = world.find_children("*", "Furnace", true, false)[0]
+	furnace.heat = 0.9
+	var molds := get_tree().get_nodes_in_group(&"molds")
+	var mold: MoldBox = molds[0]
+	mold.add_pattern(DrawingSamples.star().to_code())
+	var me := world.local_player()
+	me.global_position = furnace.global_position + Vector3(4.0, 0.1, 4.0)
+	var cam := Camera3D.new()
+	cam.fov = 50
+	add_child(cam)
+	cam.add_child(OutlinePass.create())
+	cam.make_current()
+	var f := furnace.global_position
+	var crucible: Crucible = get_tree().get_first_node_in_group(&"crucibles")
+	var m := mold.global_position
+	var views := {
+		"furnace": [f + Vector3(1.9, 1.6, 2.2), f + Vector3(0.25, 0.55, 0)],
+		"front": [f + Vector3(-0.2, 1.3, 2.1), f + Vector3(0.0, 0.5, 0)],
+		"rim": [f + Vector3(0.55, 1.35, 0.85), f + Vector3(-0.1, 0.65, -0.1)],
+		"bellows": [f + Vector3(1.9, 0.95, 1.1), f + Vector3(1.0, 0.15, 0)],
+		"flue": [f + Vector3(-1.4, 1.7, -1.6), f + Vector3(0, 1.2, -0.6)],
+		"crucible": [crucible.global_position + Vector3(0.6, 0.8, 0.9), crucible.global_position + Vector3(0, 0.2, 0)],
+		"mold": [m + Vector3(1.4, 1.5, 1.8), m + Vector3(0, 0.35, 0)],
+		"mold_top": [m + Vector3(0.3, 2.0, 1.0), m + Vector3(0, 0.35, 0)],
+		"break": [m + Vector3(1.6, 1.4, 2.4), m + Vector3(0, 0.6, 0)],
+	}
+	await _frames(110)
+	for name in _shots:
+		var v: Array = views.get(name, views["furnace"])
+		cam.look_at_from_position(v[0], v[1])
+		if name == "break":
+			mold._art.shatter()
+			await _frames(9)
+		else:
+			await _frames(12)
+		get_viewport().get_texture().get_image().save_png(_out.path_join("hall_%s.png" % name))
+		print("Saved shot ", name)
+	get_tree().quit()
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
