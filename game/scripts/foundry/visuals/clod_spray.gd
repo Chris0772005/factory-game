@@ -1,6 +1,8 @@
 extends Node3D
 ## Chunky sand clods thrown out of a breaking mold: simple ballistic flight,
 ## a bounce on the ground, then they sink into the floor and free themselves.
+## Given `pieces` (the mold model's sand, split along fracture faces: [mesh, transform]), those
+## pieces fly from where they lay; otherwise COUNT lumps from the bed.
 
 const COUNT := 10
 const LIFETIME := 1.8
@@ -12,14 +14,20 @@ var _spin: Array[Vector3] = []
 var _age := 0.0
 
 
-func spray(bed: Vector3, material: Material) -> void:
+func spray(bed: Vector3, material: Material, pieces := []) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	for i in COUNT:
+	var n := pieces.size() if not pieces.is_empty() else COUNT
+	for i in n:
 		var mi := MeshInstance3D.new()
-		mi.mesh = StationKit.chunk(rng.randf_range(0.05, 0.09), i % 5, 0.5, 0.3)
 		mi.material_override = material
-		mi.position = Vector3(rng.randf_range(-0.45, 0.45) * bed.x, bed.y + 0.03, rng.randf_range(-0.4, 0.4) * bed.z)
+		if pieces.is_empty():
+			mi.mesh = StationKit.chunk(rng.randf_range(0.05, 0.09), i % 5, 0.5, 0.3)
+			mi.position = Vector3(rng.randf_range(-0.45, 0.45) * bed.x, bed.y + 0.03, rng.randf_range(-0.4, 0.4) * bed.z)
+		else:
+			var piece: Array = pieces[i]
+			mi.mesh = piece[0]
+			mi.transform = piece[1]
 		add_child(mi)
 		_clods.append(mi)
 		var out := Vector3(mi.position.x, 0.0, mi.position.z).normalized()

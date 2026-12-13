@@ -23,6 +23,8 @@ uniform vec4 soot_color : source_color = vec4(0.09, 0.08, 0.08, 1.0);
 uniform float glaze : hint_range(0.0, 1.0) = 0.4;
 // Object y where glaze drips start (they run down from here).
 uniform float glaze_top = 0.42;
+// Strength of the painted drips (0 where the model has drips of its own, e.g. the crucible).
+uniform float drip_amount : hint_range(0.0, 1.0) = 1.0;
 uniform float cracks : hint_range(0.0, 1.0) = 0.4;
 uniform float soot : hint_range(0.0, 1.0) = 0.0;
 uniform float soot_from = 0.0;
@@ -69,7 +71,7 @@ void fragment() {
 	if (glaze > 0.0 && inside < 0.5) {
 		float drip_col = env_noise(vec2(ang * 9.0, v_seed * 5.0));
 		float drip_len = mix(0.04, 0.22, drip_col);
-		float drip = (1.0 - smoothstep(drip_len - 0.03, drip_len, glaze_top - v_obj.y)) * smoothstep(0.55, 0.7, drip_col);
+		float drip = (1.0 - smoothstep(drip_len - 0.03, drip_len, glaze_top - v_obj.y)) * smoothstep(0.55, 0.7, drip_col) * drip_amount;
 		float patch = smoothstep(0.55, 0.72, env_fbm(p.xz * 6.0 + p.y * 5.0 + 4.0));
 		float g = clamp(max(drip, patch) * glaze, 0.0, 1.0);
 		c = mix(c, glaze_color.rgb * (0.85 + macro * 0.4 + grain * 0.2), g);
