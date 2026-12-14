@@ -126,6 +126,23 @@ func _run() -> void:
 	_check(is_equal_approx(float(noon.day), 1.0) and not bool(noon.moon) and is_equal_approx(float(noon.sun_energy), TownSky.SUN_ENERGY)
 		and is_equal_approx(float(midnight.night), 1.0) and bool(midnight.moon) and float(midnight.sun_energy) < 0.5,
 		"the sun at noon, a faint moon at midnight")
+	# Sun, glow and moon stand in the sky where their light comes from. (Measured in the pictures:
+	# the day's sun stands at 0.592 of the panorama's width.)
+	var day_sun := _sky_place(GarageLighting.DAY_SUN.x, GarageLighting.DAY_SUN.y)
+	var late := TownSky.look(18.0)
+	var late_sun := fposmod(_sky_place(float(late.sun_pitch), float(late.sun_yaw)) + float(late.day_turn), 1.0)
+	_check(_turn_apart(day_sun, 0.592) < 0.01 and is_zero_approx(float(noon.day_turn)) and _turn_apart(late_sun, 0.592) < 0.01,
+		"the day's sky has its sun where the sunlight comes from, and it sinks with it (%.3f, at six %.3f)" % [day_sun, late_sun])
+	var evening := TownSky.look(19.4)
+	var morning := TownSky.look(6.1)
+	var glow_west := fposmod(_sky_place(float(evening.sun_pitch), float(evening.sun_yaw)) + float(evening.dusk_turn), 1.0)
+	var glow_east := fposmod(_sky_place(float(morning.sun_pitch), float(morning.sun_yaw)) + float(morning.dusk_turn), 1.0)
+	_check(not bool(evening.moon) and not bool(morning.moon) and float(evening.sun_yaw) < -70.0 and float(morning.sun_yaw) > 60.0
+		and _turn_apart(glow_west, TownSky.DUSK_GLOW_U) < 0.02 and _turn_apart(glow_east, TownSky.DUSK_GLOW_U) < 0.02,
+		"the glow stands where the sun goes down, and in the morning where it comes up (%.3f, %.3f of %.3f)" % [glow_west, glow_east, TownSky.DUSK_GLOW_U])
+	var moon_at := fposmod(_sky_place(float(midnight.sun_pitch), float(midnight.sun_yaw)) + float(midnight.night_turn), 1.0)
+	_check(_turn_apart(moon_at, TownSky.MOON_U) < 0.005 and is_equal_approx(-float(midnight.sun_pitch), TownSky.MOON_UP),
+		"the moon of the night sky stands where the moonlight comes from (%.3f of %.3f)" % [moon_at, TownSky.MOON_U])
 	_check(TownLights.panes_lit(0, 23.0) and TownLights.panes_lit(1, 23.0) and not TownLights.panes_lit(1, 2.0) and not TownLights.panes_lit(2, 0.0)
 		and not TownLights.panes_lit(0, 12.0), "the windows go dark one after the other, and none is lit by day")
 
@@ -170,6 +187,7 @@ func _run() -> void:
 	var kettle := world.spawn_item(&"scrap_kettle", info.color, info.size, 0.4, post.toss_point())
 	bucket.contents = [&"scrap_can", &"junk_bolt"] as Array[StringName]
 	bucket._changed()
+	_check(stall != null and stall.toss_hint(kettle).contains("erst wieder ab 7 Uhr"), "who carries a find to the stall at night reads when it sells again (%s)" % (stall.toss_hint(kettle) if stall else "no stall"))
 	_check(not post.toss_accepts(kettle) and not post.toss_place(kettle) and is_instance_valid(kettle) and post.take_from(bucket) == 0
 		and bucket.count == 2 and world.money == money and post.hint(me).contains("geschlossen") and post.bucket_hint(bucket).contains("geschlossen"),
 		"the post office takes nothing in, by hand or from the bucket (%s)" % post.hint(me))
@@ -195,6 +213,7 @@ func _run() -> void:
 		keeper._wage(1.0)
 		_check(world.money == money - int(keeper.info().wage) and not stall.hint(me).contains("Feierabend"),
 			"and the stall keeper's wage runs again (%d $)" % (money - world.money))
+	_check(stall != null and not stall.toss_hint(kettle).contains("erst wieder") and stall.toss_hint(kettle).contains("Kunden zahlen"), "by day the stall names the price alone (%s)" % (stall.toss_hint(kettle) if stall else "no stall"))
 	_check(post.toss_accepts(kettle) and post.take_from(bucket) == 1 and bucket.count == 1, "at 7 the post office takes the can out of the bucket")
 	_check(post.toss_place(kettle), "and the kettle over the counter")
 	me._do_teleport(Vector3(gloves.global_position.x, 0.06, gloves.global_position.z - 1.15))
@@ -337,6 +356,19 @@ func _until(cond: Callable, timeout_s: float) -> bool:
 func _frames(n: int) -> void:
 	for i in n:
 		await get_tree().physics_frame
+
+
+## Where the engine reads a sky panorama (share of its width) for the direction from which a light
+## turned by `pitch` and `yaw` (degrees, as DirectionalLight3D.rotation_degrees) shines: it shines
+## along its -z, and the sky is read at atan2(x, -z) of the direction looked in.
+static func _sky_place(pitch: float, yaw: float) -> float:
+	var from := Basis.from_euler(Vector3(deg_to_rad(pitch), deg_to_rad(yaw), 0.0)).z
+	return fposmod(atan2(from.x, -from.z) / TAU, 1.0)
+
+
+## How far two places on a panorama are apart, the short way round (share of its width).
+static func _turn_apart(a: float, b: float) -> float:
+	return absf(fposmod(a - b + 0.5, 1.0) - 0.5)
 
 
 func _check(cond: bool, label: String) -> void:

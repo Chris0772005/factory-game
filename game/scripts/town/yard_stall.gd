@@ -155,6 +155,9 @@ func toss_point() -> Vector3:
 
 
 func toss_hint(body: Node3D) -> String:
+	if not TownClock.is_open(get_tree(), &"stall"):
+		return "Auf den Verkaufstisch legen · Kunden zahlen %d $ – erst wieder ab %s" % [
+			price_now(body), TownClock.hour_text(float((TownClock.HOURS[&"stall"] as Array)[0]))]
 	return "Auf den Verkaufstisch legen · Kunden zahlen %d $" % price_now(body)
 
 

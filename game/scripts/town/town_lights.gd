@@ -269,9 +269,12 @@ func _collect() -> void:
 		_lamps.append(lamp)
 	for fitting in fittings:
 		var at := _bounds(fitting).get_center()
-		# (Where a set has hung a light of its own beside the lamp, that one is its light.)
+		# (Where a set has hung a light of its own beside the lamp, that one is its light. The glow
+		# of the OPEN sign in the door below is not one.)
 		var lit := false
 		for light in lights:
+			if light.get_parent().is_in_group(SIGNS):
+				continue
 			if light.global_position.distance_to(at) < 1.2:
 				lit = true
 		if lit:

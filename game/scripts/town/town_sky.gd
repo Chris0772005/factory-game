@@ -59,6 +59,8 @@ var _sun: DirectionalLight3D
 var _sky: ShaderMaterial
 var _shown := -1.0
 var _step := STEP
+## What the sky's material was last told, by parameter (see `_tell`).
+var _told := {}
 
 
 ## Sets the sky of `level` (lit by GarageLighting.build and .daylight) going round the clock.
@@ -142,9 +144,11 @@ static func look(hour: float) -> Dictionary:
 
 
 ## Where in a panorama (share of its width) the direction stands from which a light with the yaw
-## `yaw` (degrees) shines.
+## `yaw` (degrees) shines. The engine reads a sky panorama at atan2(x, -z) of the direction looked
+## in (north, -z, is its left edge; east a quarter in); a light with that yaw comes from
+## (sin yaw, cos yaw).
 static func _u(yaw: float) -> float:
-	return fposmod(0.5 + (180.0 - yaw) / 360.0, 1.0)
+	return fposmod(0.5 - yaw / 360.0, 1.0)
 
 
 func _ready() -> void:
@@ -190,15 +194,26 @@ func _apply(hour: float) -> void:
 	_shown = hour
 	var now := look(hour)
 	for key: String in ["day", "dusk", "night"]:
-		_sky.set_shader_parameter(StringName(key + "_weight"), now[key])
-		_sky.set_shader_parameter(StringName(key + "_turn"), now[key + "_turn"])
+		_tell(StringName(key + "_weight"), now[key])
+		_tell(StringName(key + "_turn"), now[key + "_turn"])
 	_sun.rotation_degrees = Vector3(now.sun_pitch, now.sun_yaw, 0.0)
 	_sun.light_energy = now.sun_energy
 	_sun.light_color = now.sun_color
 	_sun.visible = float(now.sun_energy) > 0.001
-	# The moon's shadows are soft; the sun's are those of GarageLighting.daylight.
-	_sun.light_angular_distance = 1.6 if now.moon else (0.0 if EnvQuality.is_low() else 0.55)
+	# The moon's shadows are soft; the sun's are those of GarageLighting.daylight. (On the low
+	# grade both stay hard: a light with a width costs a search for every lit pixel.)
+	_sun.light_angular_distance = 0.0 if EnvQuality.is_low() else (1.6 if now.moon else 0.55)
 	_env.fog_light_color = now.haze
 	var night: float = now.night
 	_env.glow_intensity = lerpf(0.5, 0.85, night)
 	_env.glow_hdr_threshold = lerpf(1.6, 1.15, night)
+
+
+## Tells the sky's material `value` for `param`, if that is news to it: every word to the material
+## has the sky's light drawn and filtered anew, and for most of the day and of the night the sky
+## stands still.
+func _tell(param: StringName, value: float) -> void:
+	if _told.get(param) == value:
+		return
+	_told[param] = value
+	_sky.set_shader_parameter(param, value)
