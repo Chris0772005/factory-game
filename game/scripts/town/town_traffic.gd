@@ -369,12 +369,18 @@ func _add_car(id: int, kind: int, paint: int, s: float, v: float) -> Car:
 				var mi := part as MeshInstance3D
 				for surface in mi.mesh.get_surface_count() if mi.mesh else 0:
 					var mat := mi.mesh.surface_get_material(surface) as BaseMaterial3D
-					if mat == null or not mat.resource_name.to_lower().contains("light") or mat.resource_name.to_lower().contains("paint"):
+					if mat == null:
+						continue
+					# Lamp glass by its name (the cars), or a body with a light map for its lamps (the van).
+					var label := mat.resource_name.to_lower()
+					var glass := label.contains("light") and not label.contains("paint")
+					if not glass and mat.emission_texture == null:
 						continue
 					var glow := mat.duplicate() as BaseMaterial3D
 					glow.emission_enabled = true
-					glow.emission = Color.WHITE
-					glow.emission_texture = mat.albedo_texture
+					if glass:
+						glow.emission = Color.WHITE
+						glow.emission_texture = mat.albedo_texture
 					glow.emission_energy_multiplier = LAMP_GLOW
 					car.lamps.append([mi, surface, glow])
 			car.beam = VehicleFinish.beam(car.node, Vector3(car.size.x * 0.5 - 0.15, 0.62, 0), Vector3(1.0, -0.1, 0.0), BEAM.x, BEAM.y, BEAM.z)

@@ -269,6 +269,12 @@ func interact(_player: Node) -> void:
 func hint(_player: Node) -> String:
 	var n := goods().size()
 	var keeper := HiredHand.serving_at(self)
+	# In the evening and at night nobody buys (TownClock).
+	if not TownClock.is_open(get_tree(), &"stall"):
+		var from := TownClock.hour_text(float((TownClock.HOURS[&"stall"] as Array)[0]))
+		if n == 0:
+			return "Verkaufstisch · Feierabend: Kunden kaufen erst wieder ab %s – Ware kann schon ausgelegt werden" % from
+		return "Verkaufstisch · %d Stück liegen aus – Feierabend: Kunden kaufen erst wieder ab %s" % [n, from]
 	if n == 0:
 		return "Verkaufstisch · Funde oder Gussstücke herbringen – Passanten zahlen mehr als der Händler"
 	if keeper:

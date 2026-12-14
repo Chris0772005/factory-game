@@ -34,6 +34,10 @@ func build_stations() -> void:
 		clock.speed = 0.0
 		clock.keeps = false
 	add_child(clock)
+	if not attract_mode and Network.is_sim_authority():
+		# The hour stands in the save file: it is written at every full hour too, not only when money
+		# moves (a night waited out would otherwise begin again after "Weiter").
+		clock.struck.connect(func(_hour: int) -> void: _autosave())
 	TownSky.build(self)
 	add_child(TownLights.new())
 	var heap := ScrapMountain.new()

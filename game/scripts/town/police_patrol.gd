@@ -348,28 +348,51 @@ func _chase(delta: float) -> void:
 			# The goods were dropped: he takes what lies about and lets it go at that.
 			_collect(COLLECT_RANGE + 2.0, false)
 			_say("Diesmal hast du Glück gehabt.")
-			if law:
-				law.add_heat(TownLaw.ESCAPE_HEAT)
-			Missions.report(get_tree(), &"escape", 1)
+			_got_away(law)
 		elif law and world:
 			law.arrest(world, _target)
 			_collect(COLLECT_RANGE, false)
+		_call_off()
 		_end_chase()
 	elif _empty_time > EMPTY_HANDS_TIME:
 		# Nothing on them any more (dropped, sold, handed in): he lets it go.
 		_collect(COLLECT_RANGE + 2.0, false)
 		_say("Ich behalte dich im Auge.")
-		if law:
-			law.add_heat(TownLaw.ESCAPE_HEAT)
-		Missions.report(get_tree(), &"escape", 1)
+		_got_away(law)
+		_call_off()
 		_end_chase()
 	elif _lost > LOSE_TIME or (arrived and _lost > 1.5) or _chase_time > CHASE_MAX:
 		_collect(COLLECT_RANGE, false)
 		_say("Wo ist der hin …?")
-		if law:
-			law.add_heat(TownLaw.ESCAPE_HEAT)
-		Missions.report(get_tree(), &"escape", 1)
+		# (While a colleague is still after them, nobody has got away yet.)
+		if _partners().is_empty():
+			_got_away(law)
 		_end_chase()
+
+
+## The one he was after is let go or lost: the quarter gets warmer for the crew, and it counts as
+## an escape.
+func _got_away(law: TownLaw) -> void:
+	if law:
+		law.add_heat(TownLaw.ESCAPE_HEAT)
+	Missions.report(get_tree(), &"escape", 1)
+
+
+## The colleagues who are after the same one (by night two officers walk the beat).
+func _partners() -> Array[PolicePatrol]:
+	var found: Array[PolicePatrol] = []
+	for node in get_tree().get_nodes_in_group(GROUP):
+		var cop := node as PolicePatrol
+		if cop and cop != self and cop.state == State.CHASE and cop._target == _target:
+			found.append(cop)
+	return found
+
+
+## He has caught them or let them go: that settles it for the colleagues too, who turn back without
+## an arrest or an escape of their own.
+func _call_off() -> void:
+	for cop in _partners():
+		cop._end_chase()
 
 
 func _end_chase() -> void:

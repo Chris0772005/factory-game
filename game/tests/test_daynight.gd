@@ -6,6 +6,11 @@ extends Node
 ## again, which counts for a mission of its own, a second officer comes out of the station and goes
 ## back in at 5, and fewer cars come. The light: by day no lamp is on, at night all of them are, and
 ## the three skies always add up to one.
+## From the review: an hour just before midnight is saved as that day's; the stall says when nobody
+## buys and its keeper earns nothing then; the next-step card sends nobody to a shut shop; the hint
+## for hot goods in the hands quotes the night price; two officers after one player make one arrest
+## and no escape; a save from before the night mission keeps its mission; and who is in a player's
+## view does not go home.
 
 var _failures := 0
 
@@ -90,6 +95,11 @@ func _run() -> void:
 	clock.set_time(5, 13.25)
 	var saved := TownClock.to_save(tree)
 	_check(int(saved.get("day", 0)) == 5 and is_equal_approx(float(saved.get("hour", 0.0)), 13.25), "day and hour go into the save file (%s)" % [saved])
+	clock.set_time(5, 23.999)
+	saved = TownClock.to_save(tree)
+	_check(int(saved.get("day", 0)) == 5 and float(saved.get("hour", 99.0)) < 24.0 and float(saved.get("hour", 0.0)) > 23.9,
+		"a moment before midnight is still that day's hour in the save file (%s)" % [saved])
+	_check(clock.struck.get_connections().size() >= 1, "the level saves at every full hour")
 	clock.set_time(1, 8.0)
 	TownClock.load_save(tree, {"day": 7, "hour": 22.5})
 	_check(clock.day == 7 and is_equal_approx(clock.hour, 22.5), "and come back out of it (%s)" % clock.label())
@@ -124,9 +134,29 @@ func _run() -> void:
 	clock.set_time(1, 20.5)
 	_check(not TownClock.is_open(tree, &"shops") and TownClock.is_open(tree, &"diner") and not TownClock.is_open(tree, &"stall")
 		and TownClock.is_open(tree, &"dealer"), "at half past eight the shops are shut, the diner is not, and who has no hours never is")
+	var stall := tree.get_first_node_in_group(YardStall.GROUP) as YardStall
+	var keeper := HiredHand.of(tree, &"keeper")
+	var money := world.money
+	_check(stall != null and keeper != null and stall.hint(me).contains("Feierabend") and stall.hint(me).contains("ab 7 Uhr"),
+		"the stall says that nobody buys in the evening (%s)" % (stall.hint(me) if stall else "no stall"))
+	if stall and keeper:
+		keeper._wage_left = 0.5
+		keeper._wage(1.0)
+		keeper.note = HiredHand.Note.SERVING
+		_check(world.money == money and is_equal_approx(keeper._wage_left, 0.5) and keeper._note_text().contains("Feierabend"),
+			"its keeper has the evening off and earns nothing (%s)" % keeper._note_text())
+	# The next-step card: the shovel can be paid, but the hardware store is shut.
+	var uncle := tree.get_first_node_in_group(&"guides") as Guide
+	var shovel_letter := -1
+	for i in uncle.letters().size():
+		if (uncle.letters()[i] as Dictionary).id == &"shovel":
+			shovel_letter = i
+	uncle.load_index(shovel_letter)
+	var tip := NextStepCard.next_step(world)
+	_check(shovel_letter >= 0 and tip.contains("öffnet erst um 7 Uhr") and not (NextStepCard.target is ToolOffer),
+		"the next step does not send the crew to a shut shop (%s)" % tip)
 	me._do_teleport(Vector3(gloves.global_position.x, 0.06, gloves.global_position.z - 1.15))
 	await _frames(5)
-	var money := world.money
 	gloves.interact(me)
 	_check(not world.has_upgrade(&"gloves") and world.money == money and gloves.hint(me).contains("geschlossen – öffnet um 7 Uhr"),
 		"the hardware store sells nothing after hours (%s)" % gloves.hint(me))
@@ -157,6 +187,14 @@ func _run() -> void:
 	_check(world.money == money and coffee.hint(me).contains("geschlossen – öffnet um 6 Uhr"), "at half past eleven she has closed (%s)" % coffee.hint(me))
 	# In the morning everything is open again.
 	clock.set_time(2, 7.0)
+	tip = NextStepCard.next_step(world)
+	_check(tip.contains("HARDWARE Store kaufen") and NextStepCard.target is ToolOffer, "in the morning it does (%s)" % tip)
+	if stall and keeper:
+		money = world.money
+		keeper._wage_left = 0.5
+		keeper._wage(1.0)
+		_check(world.money == money - int(keeper.info().wage) and not stall.hint(me).contains("Feierabend"),
+			"and the stall keeper's wage runs again (%d $)" % (money - world.money))
 	_check(post.toss_accepts(kettle) and post.take_from(bucket) == 1 and bucket.count == 1, "at 7 the post office takes the can out of the bucket")
 	_check(post.toss_place(kettle), "and the kettle over the counter")
 	me._do_teleport(Vector3(gloves.global_position.x, 0.06, gloves.global_position.z - 1.15))
@@ -176,9 +214,21 @@ func _run() -> void:
 	clock.set_time(2, 23.0)
 	_check(fence.price(&"hot_pistol") == roundi(by_day * FenceCounter.NIGHT_BONUS) and fence.price(&"hot_pistol") > by_day and fence.hint(me).contains("Nachtpreis"),
 		"at night he pays half as much again (%d $ instead of %d $)" % [fence.price(&"hot_pistol"), by_day])
-	missions.done[2] = 2
+	missions.done[2] = 3
 	missions.progress[2] = 0
 	_check(missions.current(2).stat == &"hot_sold_night", "a mission asks for sales at night (%s)" % missions.current(2).text)
+	# A save from before this mission: the same mission in the same round (0 hot goods, 1 weapons
+	# or - without the workbench - the escape, 2 the escape, 3 the cast weapon, 4 hot goods again).
+	_check(Missions._moved(2, 0, 5) == 0 and Missions._moved(2, 1, 5) == 1 and Missions._moved(2, 2, 5) == 2 and Missions._moved(2, 3, 5) == 4
+		and Missions._moved(2, 4, 5) == 5 and Missions._moved(2, 7, 5) == 8 and Missions._moved(2, 8, 6) == 8,
+		"a save from before keeps its mission (%d %d %d %d %d, %d)" % [Missions._moved(2, 0, 5), Missions._moved(2, 1, 5), Missions._moved(2, 2, 5),
+			Missions._moved(2, 3, 5), Missions._moved(2, 4, 5), Missions._moved(2, 7, 5)])
+	var old_list: Array = (Missions.TRACKS[2].list as Array).filter(func(m: Dictionary) -> bool: return m.stat != &"hot_sold_night")
+	var kept := true
+	for at in old_list.size():
+		kept = kept and (Missions.TRACKS[2].list as Array)[Missions._moved(2, at, old_list.size())] == old_list[at]
+	# (Nobody lands on the new one by a skipped mission either: the one before it needs nothing.)
+	_check(kept and not ((Missions.TRACKS[2].list as Array)[2] as Dictionary).has("needs"), "place by place, and none is handed the new mission instead")
 	bucket.contents = [&"junk_gear", &"hot_pistol", &"hot_plates"] as Array[StringName]
 	bucket._changed()
 	money = world.money
@@ -189,7 +239,7 @@ func _run() -> void:
 	_check(world.money - money >= night_pay and bucket.hot == 0 and bucket.count == 1 and missions.total == done + 1,
 		"two pieces at night: %d $ over the counter, the mission is done (+%d $ in all)" % [night_pay, world.money - money])
 	clock.set_time(2, 12.0)
-	missions.done[2] = 2
+	missions.done[2] = 3
 	missions.progress[2] = 0
 	missions._wait[2] = 0.0
 	_check(missions.current(2).get("stat", &"") == &"hot_sold_night", "(the same mission is asked again)")
@@ -208,8 +258,60 @@ func _run() -> void:
 		and night_cop.global_position.distance_to(night_cop.post) < 1.5, "at night he comes out of the station's door (%s)" % night_cop.global_position)
 	_check(await _until(func() -> bool: return night_cop.state == PolicePatrol.State.PATROL or night_cop.state == PolicePatrol.State.LOOK, 20.0)
 		and absf(night_cop.global_position.z - (ScrapHallSet.BEAT_Z + 1.0)) < 0.6, "and walks to his beat (%s)" % night_cop.global_position)
+	# Two officers after the same player: one arrest, and no escape on top of it.
+	var law := TownLaw.of(tree)
+	var spot := Vector3(0.0, 0.05, ScrapHallSet.BEAT_Z)
+	day_cop.global_position = spot
+	day_cop.rotation.y = PI * 0.5
+	night_cop.global_position = spot + Vector3(0, 0, 1.0)
+	var pistol := world.spawn_item(&"hot_pistol", Color.WHITE, Vector3(0.2, 0.13, 0.04), 0.4, spot + Vector3(3.0, 1.0, 0.5))
+	me._do_teleport(spot + Vector3(3.0, 0, 0.5))
+	await _frames(3)
+	me.grab(pistol)
+	await _frames(3)
+	_check(not TownLaw.carried_hot(me).is_empty() and world.held_hint(me).contains("(Nachtpreis)")
+		and world.held_hint(me).contains("%d $" % fence.price(&"hot_pistol")), "hot goods in the hands: the hint quotes the night price (%s)" % world.held_hint(me))
+	world.add_money(300)
+	missions.done[2] = 2
+	missions.progress[2] = 0
+	missions._wait[2] = 0.0
+	law.heat = 0.0
+	var missions_done := missions.total
+	day_cop._start_chase(me)
+	night_cop._start_chase(me)
+	_check(missions.current(2).get("stat", &"") == &"escape" and day_cop._partners() == ([night_cop] as Array[PolicePatrol])
+		and night_cop._partners() == ([day_cop] as Array[PolicePatrol]), "both officers are after the same one")
+	day_cop.set_physics_process(true)
+	var arrested := await _until(func() -> bool: return TownLaw.carried_hot(me).is_empty(), 10.0)
+	# (Longer than an officer needs to let somebody empty-handed go.)
+	await _frames(int((PolicePatrol.EMPTY_HANDS_TIME + 1.5) * 60.0))
+	_check(arrested and day_cop.state != PolicePatrol.State.CHASE and night_cop.state != PolicePatrol.State.CHASE
+		and missions.total == missions_done and missions.progress[2] == 0 and law.heat < TownLaw.CAUGHT_HEAT + TownLaw.ESCAPE_HEAT * 0.5,
+		"one arrests, the other turns back: no escape is counted (missions %d, heat %.3f)" % [missions.total - missions_done, law.heat])
+	# Empty-handed with both after them: let go once, not twice.
+	day_cop._blind = 0.0
+	night_cop._blind = 0.0
+	law.heat = 0.0
+	day_cop._start_chase(me)
+	night_cop._start_chase(me)
+	await _frames(int((PolicePatrol.EMPTY_HANDS_TIME + 1.5) * 60.0))
+	_check(missions.total == missions_done + 1 and law.heat > 0.0 and law.heat < TownLaw.ESCAPE_HEAT * 1.5
+		and day_cop.state != PolicePatrol.State.CHASE and night_cop.state != PolicePatrol.State.CHASE,
+		"let go by both: one escape (missions %d, heat %.3f)" % [missions.total - missions_done, law.heat])
+	day_cop.set_physics_process(false)
+	# Who is in a player's view stays out; behind their back, or far off, a walker may go home.
+	var crowd := world.get_node_or_null(^"TownWalkers") as TownWalkers
+	if crowd:
+		me._do_teleport(Vector3(0.0, 0.05, 15.0))
+		await _frames(3)
+		var ahead := me.global_transform.basis.z
+		var here := me.global_position
+		_check(crowd._in_view(here + ahead * 12.0) and not crowd._in_view(here - ahead * 12.0) and crowd._in_view(here - ahead * 2.0)
+			and not crowd._in_view(here + ahead * (TownWalkers.FAR + 5.0)), "a walker ahead of a player stays; behind them or far off he may go home")
+	else:
+		_check(false, "the quarter has walkers")
 	clock.set_time(3, 5.5)
-	_check(await _until(func() -> bool: return not night_cop.on_duty(), 60.0) and not night_cop.visible and not night_cop.is_in_group(PolicePatrol.GROUP),
+	_check(await _until(func() -> bool: return not night_cop.on_duty(), 90.0) and not night_cop.visible and not night_cop.is_in_group(PolicePatrol.GROUP),
 		"at 5 he walks back and is gone (%s)" % night_cop.global_position)
 
 	# --- Fewer cars at night -------------------------------------------------------------------------

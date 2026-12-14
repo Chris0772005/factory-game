@@ -284,14 +284,18 @@ func held_hint(player: Player) -> String:
 	var target := player.toss_target(node as Node3D)
 	if target:
 		return "[LMB] %s" % target.toss_hint(node)
+	# (At night the pawn shop pays more: TownClock, FenceCounter.)
+	var night := TownClock.is_night(get_tree())
 	if TownLaw.weapon_of(node) != &"" and TownLaw.of(get_tree()):
-		return "Waffe! Der Pawn Shop zahlt %d $ · die Streife darf dich damit nicht sehen" % TownLaw.weapon_price(node)
+		return "Waffe! Der Pawn Shop zahlt %d $%s · die Streife darf dich damit nicht sehen" % [
+			FenceCounter.night_price(TownLaw.weapon_price(node), night), " (Nachtpreis)" if night else ""]
 	if node and node.has_method("held_hint"):
 		return node.held_hint(player)
 	var item := node as Item
 	if item and FoundryRules.is_hot(item.kind):
-		return "Heiße Ware · Pawn Shop %d $ / Police %d $ · offen getragen sieht sie jeder – im Eimer ist sie versteckt" % [
-			FoundryRules.black_price(item.kind), FoundryRules.finder_reward(item.kind)]
+		return "Heiße Ware · Pawn Shop %d $%s / Police %d $ · offen getragen sieht sie jeder – im Eimer ist sie versteckt" % [
+			FenceCounter.night_price(FoundryRules.black_price(item.kind), night), " (Nachtpreis)" if night else "",
+			FoundryRules.finder_reward(item.kind)]
 	return "[LMB] Ablegen   [RMB] Werfen"
 
 

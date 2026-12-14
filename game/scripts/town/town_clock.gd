@@ -27,7 +27,7 @@ const NIGHT_UNTIL := 5.0
 const HOURS := {
 	&"shops": [7.0, 20.0],
 	&"diner": [6.0, 23.0],
-	&"stall": [8.0, 20.0],
+	&"stall": [7.0, 20.0],
 }
 ## A new game begins at this hour of the first day.
 const START_HOUR := 8.0
@@ -122,7 +122,8 @@ static func clock_text(at: float) -> String:
 static func to_save(tree: SceneTree) -> Dictionary:
 	var clock := of(tree)
 	if clock and clock.keeps:
-		last = {"day": clock.day, "hour": snappedf(clock.hour, 0.01)}
+		# (Rounded down: 23.999 must not become hour 24 of the same day.)
+		last = {"day": clock.day, "hour": floorf(clock.hour * 100.0) / 100.0}
 	return last.duplicate()
 
 
