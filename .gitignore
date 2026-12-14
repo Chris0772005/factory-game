@@ -11,3 +11,6 @@ Thumbs.db
 /shots/
 game/_scratch/
 __pycache__/
+# Godot schreibt diese Bilder beim Import der Fahrzeugmodelle jedes Mal neu
+game/assets/models/vehicles/*_specularf0.jpg
+game/assets/models/vehicles/*_specularf0.jpg.import
