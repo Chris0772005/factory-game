@@ -222,6 +222,9 @@ func _build_hands() -> void:
 			var behind: Array[Vector3] = way.duplicate()
 			behind.append(stall + Vector3(-1.7, 0, -1.35))
 			behind.append(stall + Vector3(0.62, 0, -1.35))
+			# (Her place is the way's last point: sent home from there she first steps back from the
+			# table and does not cut the corner at the parasol's pole.)
+			behind.append(posts[&"keeper"][0])
 			hand.way = behind
 		hand.roads = roads
 		hand.post = posts[role][0]

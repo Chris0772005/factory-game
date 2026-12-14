@@ -68,6 +68,13 @@ func _hiring(world: FoundryLevel, me: Player, digger: HiredHand, runner: HiredHa
 	digger.interact(me)
 	_check(digger.state == HiredHand.State.COMING and world.money == 440, "[F] hires Hugo for 60 $ and he sets off")
 	_check(HiredHand.count(get_tree()) == 1 and HiredHand.to_save(get_tree()) == ["digger"], "he counts as hired at once (and goes into the save)")
+	# Sent home before he has left the room: straight back to his place, not first on to the door.
+	digger.dismiss()
+	_check(digger.state == HiredHand.State.LEAVING and digger._path.size() == 1 and digger._path[0].distance_to(digger.home) < 0.01,
+		"sent home at once he turns straight back to his place")
+	digger.recall()
+	_check(digger.state == HiredHand.State.COMING and digger._path[0].distance_to(digger.way[0]) < 0.01 and world.money == 440,
+		"called back he sets off through the door again, for no new fee")
 	# The way: out of the door, over Mill Street, along the far pavement, over the zebra crossing.
 	var frames := 0
 	var furthest_north := 0.0
@@ -156,7 +163,8 @@ func _going_home(world: FoundryLevel, me: Player, digger: HiredHand) -> void:
 	_check("zurückrufen" in digger.hint(me), "on his way home the hint offers to call him back: %s" % digger.hint(me))
 	digger._wage_left = 20.0
 	digger.interact(me)
-	_check(digger.state == HiredHand.State.COMING and digger.hired() and world.money == money, "[F] calls him back without a fee")
+	_check(digger.state == HiredHand.State.WORKING and digger.hired() and world.money == money,
+		"[F] calls him back without a fee (still in the yard: straight back to work)")
 	await _until(func() -> bool: return digger.digging, 40.0)
 	_check(digger.state == HiredHand.State.WORKING and digger.digging, "and he digs again")
 	_check(digger._wage_left > 5.0 and digger._wage_left <= 20.0, "the minute that was running runs on: calling him back wins no fresh one (%.0f s left)" % digger._wage_left)
@@ -164,6 +172,23 @@ func _going_home(world: FoundryLevel, me: Player, digger: HiredHand) -> void:
 	digger.interact(me)
 	_check(digger.state == HiredHand.State.LEAVING, "sent home once more")
 	money = world.money
+	# Called back on the far pavement, two thirds of the way along it: he turns round where he is.
+	# (The corner at Mill Street is the point of his way that lies nearest; he must not walk on to
+	# it first.)
+	await _until(func() -> bool: return digger.global_position.x < -27.0, 60.0)
+	_check(digger.state == HiredHand.State.LEAVING and digger.global_position.x < -27.0, "he walks home along the far pavement")
+	digger.interact(me)
+	var goal_x := digger._path[0].x if not digger._path.is_empty() else -999.0
+	_check(digger.state == HiredHand.State.COMING and goal_x > 0.0,
+		"called back on the pavement he turns round on the spot (next goal at x = %.1f)" % goal_x)
+	# Sent home again near the zebra crossing (now the nearest point): straight back along the
+	# pavement, not first on to the crossing.
+	await _until(func() -> bool: return digger.global_position.x > -12.0, 30.0)
+	digger.interact(me)
+	digger.interact(me)
+	goal_x = digger._path[0].x if not digger._path.is_empty() else 999.0
+	_check(digger.state == HiredHand.State.LEAVING and goal_x < -39.0,
+		"sent home near the crossing he turns round on the spot (next goal at x = %.1f)" % goal_x)
 	await _until(func() -> bool: return digger.state == HiredHand.State.WAITING, 80.0)
 	_check(digger.state == HiredHand.State.WAITING and digger.global_position.distance_to(digger.home) < 0.6,
 		"he walks back to the labour exchange and can be hired again")
@@ -296,6 +321,8 @@ func _saving(world: FoundryLevel, digger: HiredHand, runner: HiredHand, keeper: 
 	runner.dismiss()
 	keeper.dismiss()
 	_check(HiredHand.count(get_tree()) == 0, "all sent home")
+	_check(keeper._path[0].distance_to(keeper.way[keeper.way.size() - 2]) < 0.01,
+		"from her table Rosa first steps back behind it (clear of the parasol's pole)")
 	var money := world.money
 	HiredHand.load_save(get_tree(), ["digger", "keeper"])
 	_check(digger.state == HiredHand.State.WORKING and keeper.state == HiredHand.State.WORKING and runner.state == HiredHand.State.LEAVING,

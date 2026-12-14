@@ -65,6 +65,9 @@ const ARRIVE := 0.3
 const NEAR := 0.1
 ## The second press of [F] that sends a hand home has to come within this time (s).
 const CONFIRM := 1.6
+## A runner who was paid off for a full crate when sent home and is called back in the yard rests
+## this long before he fetches the next (s): about what the trip to the dealer takes.
+const PAID_OFF_REST := 25.0
 ## Height of the face (where one looks to mean the hand) and of the name over the head (m).
 const HEAD := 1.5
 const TAG := 2.02
@@ -121,6 +124,8 @@ var _reach_time := 0.0
 ## The nearest the hand has come to that goal, and for how long it has come no nearer.
 var _reach_best := 0.0
 var _stuck := 0.0
+## Standing "near enough" beside its place: how long until the hand tries the last step again (s).
+var _retry := 0.0
 ## Walking: for how long the legs have moved without the hand getting on, and how much longer it
 ## steps aside to the right (s).
 var _held := 0.0
@@ -129,6 +134,8 @@ var _wage_left := 0.0
 var _confirm := 0.0
 var _timer := 0.0
 var _look_in := 0.0
+## The load was paid for when the hand was sent home (see PAID_OFF_REST).
+var _paid_off := false
 var _dig_left := DIG_EVERY
 var _restock_in := RESTOCK_EVERY
 var _bucket: ScrapBucket
@@ -353,6 +360,7 @@ func dismiss() -> void:
 	var pay := 0
 	for kind in _load:
 		pay += FoundryRules.raw_price(kind)
+	_paid_off = pay > 0
 	if world and pay > 0:
 		world.add_money(pay)
 		world.popup_all(_head() + Vector3(0, 0.3, 0), "+%d $ · %s rechnet ab" % [pay, info().name], UITheme.ACCENT)
@@ -361,12 +369,16 @@ func dismiss() -> void:
 	_drop_work()
 	state = State.LEAVING
 	_confirm = 0.0
-	# Back the way it came, from the point of that way that is nearest.
-	var nearest := 0
-	for i in way.size():
-		if way[i].distance_squared_to(global_position) < way[nearest].distance_squared_to(global_position):
-			nearest = i
-	_path_back(way, roads, nearest, home)
+	# Back the way it came: straight to the start of the stretch of that way it stands on, never
+	# first on to a point that merely lies nearer. (At the kerb of a road it has not stepped on yet,
+	# by way of the stretch's end: there it waits for the cars.)
+	var leg := _leg()
+	var stretch := int(leg.x)
+	var from := stretch + (1 if leg.y > (0.9 if roads.has(stretch) else 0.999) else 0)
+	# (Not yet at the first point of the way, indoors: straight back along the line it came.)
+	if stretch == 0 and leg.y <= 0.0:
+		from = -1
+	_path_back(way, roads, from, home)
 	changed.emit()
 
 
@@ -374,23 +386,59 @@ func dismiss() -> void:
 func recall() -> void:
 	if not Network.is_sim_authority() or state != State.LEAVING:
 		return
-	state = State.COMING
 	_confirm = 0.0
-	# On along the way to the yard, from the point of it that is nearest.
-	var nearest := 0
-	for i in way.size():
-		if way[i].distance_squared_to(global_position) < way[nearest].distance_squared_to(global_position):
-			nearest = i
-	_path.clear()
-	_cross.clear()
-	for i in range(nearest, way.size()):
-		_path.append(way[i])
-		_cross.append(roads.get(i - 1, Vector3.ZERO) if i > nearest else Vector3.ZERO)
-	_start_path()
 	var world := _world()
 	if world:
 		world.popup_all(_head(), "%s: „Na gut, ich komme.“" % info().name, UITheme.GOOD)
+	_path.clear()
+	_cross.clear()
+	# Still in the yard: straight back to work, not first out to the kerb. (Not the stall keeper:
+	# her way leads round behind her table.)
+	if role != &"keeper" and yard.has_point(Vector2(global_position.x, global_position.z)):
+		state = State.WORKING
+		_task = Task.REST
+		_reach_goal = Vector3.INF
+		# (Sent home with a full crate and called back at once: the load was paid for without the trip
+		# to the dealer, so the runner first gets his breath back for as long as that trip takes.)
+		if _paid_off:
+			_look_in = PAID_OFF_REST
+		_paid_off = false
+		_start_path()
+		changed.emit()
+		return
+	state = State.COMING
+	# It turns round where it is: on to the end of the stretch of the way it stands on. (At the kerb
+	# of a road it has just crossed, by way of the stretch's start: there it waits for the cars.)
+	var leg := _leg()
+	var stretch := int(leg.x)
+	var first := stretch + (0 if leg.y < (0.1 if roads.has(stretch) else 0.001) else 1)
+	# (Indoors beside the doorway: out through the middle of the door, not at a slant into the wall.)
+	if stretch == 0 and leg.z > ARRIVE:
+		first = 0
+	_paid_off = false
+	for i in range(first, way.size()):
+		_path.append(way[i])
+		_cross.append(roads.get(i - 1, Vector3.ZERO) if i > first else Vector3.ZERO)
+	_start_path()
 	changed.emit()
+
+
+## Where the hand is on `way`: x = the stretch that is nearest (the one from point x to the next),
+## y = how far along it the hand stands (0 at its first point, 1 at its second), z = how far beside
+## it (m).
+func _leg() -> Vector3:
+	var best := Vector3.ZERO
+	var best_d := INF
+	var here := _flat(global_position)
+	for i in way.size() - 1:
+		var from := _flat(way[i])
+		var along := _flat(way[i + 1]) - from
+		var t := clampf((here - from).dot(along) / maxf(along.length_squared(), 0.0001), 0.0, 1.0)
+		var d := here.distance_squared_to(from + along * t)
+		if d < best_d:
+			best_d = d
+			best = Vector3(i, t, sqrt(d))
+	return best
 
 
 ## Host: the hand stands at its work at once (a saved game goes on; tests).
@@ -880,9 +928,16 @@ func _reach(delta: float, goal: Vector3, speed: float) -> bool:
 		_stuck = 0.0
 		_halt()
 		return true
-	# Somebody stands in the way and the hand has come no nearer for a while: near enough.
+	# Somebody stands in the way and the hand has come no nearer for a while: near enough. (Not for
+	# good: twice a second it tries the step towards its place, and walks on once that is free.)
 	if _stuck > 1.5 and dist < 1.0:
 		_halt()
+		_retry -= delta
+		if _retry <= 0.0:
+			_retry = 0.5
+			if not test_move(global_transform.translated(Vector3(0, 0.05, 0)), to / dist * minf(dist, 0.25)):
+				_stuck = 0.0
+				_reach_best = dist
 		return true
 	if dist < _reach_best - 0.02:
 		_reach_best = dist
