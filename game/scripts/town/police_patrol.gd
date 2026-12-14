@@ -8,8 +8,11 @@ extends CharacterBody3D
 ## goods or breaking the line of sight long enough ends the chase. Hot goods
 ## lying about in plain sight are collected.
 ## Host simulates; peers mirror position, state and `alert` for the HUD.
+## An officer with a `shift` is on the beat only in those hours (the night patrol, stage U17): he
+## comes out of the station's door when it begins and walks back in when it ends. After dark every
+## officer carries a torch.
 
-enum State { PATROL, LOOK, ALERT, CHASE, RETURN }
+enum State { PATROL, LOOK, ALERT, CHASE, RETURN, OFF }
 
 const GROUP := &"police_patrols"
 const WALK_SPEED := 1.25
@@ -46,6 +49,10 @@ var ways: Array[Vector2] = []
 ## can stand in them; to walk through he keeps within LANE_W of the line.
 var lanes: Array[float] = []
 const LANE_W := 0.5
+## The hours of his shift on the 24-hour clock, [from, until] (empty: always on the beat), and the
+## place in front of the station's door where he comes out and goes back in.
+var shift: Array = []
+var post := Vector3.ZERO
 var state := State.PATROL
 ## Peer id of the player the officer is suspicious of (0 = nobody) and how much.
 var watching := 0
@@ -66,6 +73,10 @@ var _model: TownFigure
 var _net_accum := 0.0
 var _net_pos := Vector3.ZERO
 var _net_vel := Vector3.ZERO
+var _torch: SpotLight3D
+var _layers := 0
+var _off := false
+var _home_time := 0.0
 
 
 func _ready() -> void:
@@ -81,6 +92,54 @@ func _ready() -> void:
 	_model = TownFigure.make("Patrol", UNIFORM)
 	add_child(_model)
 	_net_pos = global_position
+	_layers = collision_layer
+	if StationKit.visual():
+		# The torch in his hand: a cool cone ahead of him on the pavement (no shadows: it moves).
+		_torch = SpotLight3D.new()
+		_torch.light_color = Color("#dfe9ff")
+		_torch.light_energy = 5.0
+		_torch.spot_range = 13.0
+		_torch.spot_angle = 24.0
+		_torch.spot_attenuation = 1.1
+		_torch.shadow_enabled = false
+		_torch.distance_fade_enabled = true
+		_torch.distance_fade_begin = 45.0
+		_torch.distance_fade_length = 10.0
+		_torch.transform = Transform3D(Basis.looking_at(Vector3(0, -0.22, 1.0)), Vector3(0.24, 1.2, 0.3))
+		_torch.visible = false
+		add_child(_torch)
+	# (On the other screens too, until the host says where he is.)
+	if not on_shift():
+		state = State.OFF
+	_show_duty()
+
+
+## Whether his shift is on at this hour (an officer without a shift is always on).
+func on_shift() -> bool:
+	return shift.size() < 2 or TownClock.between(TownClock.hour_of(get_tree()), float(shift[0]), float(shift[1]))
+
+
+## Whether he is in the street at all.
+func on_duty() -> bool:
+	return state != State.OFF
+
+
+## Off his shift he is not there: not to be seen, not in anybody's way, in no group.
+func _show_duty() -> void:
+	var off := state == State.OFF
+	if _torch:
+		_torch.visible = not off and TownSky.lamps_on(TownClock.hour_of(get_tree()))
+	if off == _off:
+		return
+	_off = off
+	visible = not off
+	collision_layer = 0 if off else _layers
+	if off:
+		remove_from_group(GROUP)
+		velocity = Vector3.ZERO
+	else:
+		add_to_group(GROUP)
+		reset_physics_interpolation()
 
 
 func heat() -> float:
@@ -121,17 +180,20 @@ func _clear_line(from: Vector3, to: Vector3, goal: Node) -> bool:
 func _physics_process(delta: float) -> void:
 	if Network.is_sim_authority():
 		_think(delta)
-		if not is_on_floor():
-			velocity.y -= 20.0 * delta
-		else:
-			velocity.y = -1.0
-		move_and_slide()
+		_show_duty()
+		if state != State.OFF:
+			if not is_on_floor():
+				velocity.y -= 20.0 * delta
+			else:
+				velocity.y = -1.0
+			move_and_slide()
 		if Network.is_online():
 			_net_accum += delta
 			if _net_accum > 0.1:
 				_net_accum = 0.0
 				_sync.rpc(global_position, rotation.y, velocity, state, watching, alert)
 	else:
+		_show_duty()
 		_net_pos += _net_vel * delta
 		global_position = global_position.lerp(_net_pos, 1.0 - exp(-12.0 * delta))
 	if _model:
@@ -146,12 +208,33 @@ func _sync(pos: Vector3, yaw: float, vel: Vector3, s: int, who: int, level: floa
 	state = s as State
 	watching = who
 	alert = level
+	_show_duty()
 
 
 func _think(delta: float) -> void:
+	if state == State.OFF:
+		# His shift begins: out of the station's door and on to the beat.
+		if on_shift():
+			global_position = post
+			_net_pos = post
+			_blind = 2.0
+			_return_time = 0.0
+			_home_time = 0.0
+			state = State.RETURN
+		return
 	_blind = maxf(0.0, _blind - delta)
 	if state != State.CHASE:
 		_watch_players(delta)
+	# His shift is over: back to the station, unless somebody keeps him busy.
+	if (state == State.PATROL or state == State.LOOK) and not on_shift():
+		_home_time += delta
+		if _walk_to(post, WALK_SPEED, delta) or _home_time > 90.0:
+			_stop()
+			alert = 0.0
+			watching = 0
+			_suspicion.clear()
+			state = State.OFF
+		return
 	match state:
 		State.PATROL:
 			_patrol(delta)

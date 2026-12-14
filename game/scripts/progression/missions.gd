@@ -34,6 +34,7 @@ const TRACKS := [
 	{name = "Unter der Hand", color = Color("#e5533d"), list = [
 		{stat = &"hot_sold", goal = 1, reward = 30, text = "Heiße Ware verkaufen"},
 		{stat = &"craft", goal = 2, reward = 50, text = "Waffen basteln", needs = &"workbench"},
+		{stat = &"hot_sold_night", goal = 2, reward = 70, text = "Nachts heiße Ware verkaufen"},
 		{stat = &"escape", goal = 1, reward = 60, text = "Der Polizei entkommen"},
 		{stat = &"weapon_sold", goal = 1, reward = 120, text = "Guss-Waffe verkaufen", needs = &"foundry_corner"},
 		{stat = &"hot_sold", goal = 4, reward = 90, text = "Heiße Ware verkaufen"},
@@ -42,7 +43,7 @@ const TRACKS := [
 
 ## Missions slotted into a track's list after save files were written: [track, place in the list,
 ## length of the list before]. A save from before keeps its mission and its round (see `_moved`).
-const ADDED := [[1, 3, 6], [1, 4, 7], [0, 3, 5], [1, 5, 8]]
+const ADDED := [[1, 3, 6], [1, 4, 7], [0, 3, 5], [1, 5, 8], [2, 2, 5]]
 
 signal changed
 

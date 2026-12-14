@@ -297,7 +297,9 @@ func _physics_process(delta: float) -> void:
 		if int(state[0]) != int(who.stop) or float(state[1]) < LOOK_TIME or int(_laps.get(i, -1)) == int(state[2]):
 			continue
 		_laps[i] = int(state[2])
-		_serve(i)
+		# (In the evening they only look: the stall's day is over.)
+		if TownClock.is_open(get_tree(), &"stall"):
+			_serve(i)
 
 
 ## Host: customer `index` has looked the table over and buys one piece, if there is one.

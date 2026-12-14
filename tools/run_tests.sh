@@ -66,8 +66,8 @@ offline test_hands 600 "FAIL|TESTS|SCRIPT ERROR"
 echo "== Factory simulation =="
 offline test_factory 150 "ok |FAIL|TESTS|stress|SCRIPT ERROR"
 
-echo "== Drawing, FX, foundry round, garage, bells, Eisenhalle, scrap hall, quarter, crew, traffic, diner, shops, lots =="
-for t in test_drawing test_fx test_foundry test_garage test_bells test_iron_hall test_search test_scrap test_scrap_hall test_town test_missions test_auto test_autofoundry test_autoiron test_crew test_traffic test_diner test_shops test_lots; do
+echo "== Drawing, FX, foundry round, garage, bells, Eisenhalle, scrap hall, quarter, crew, traffic, diner, shops, lots, day and night =="
+for t in test_drawing test_fx test_foundry test_garage test_bells test_iron_hall test_search test_scrap test_scrap_hall test_town test_missions test_auto test_autofoundry test_autoiron test_crew test_traffic test_diner test_shops test_lots test_daynight; do
   offline $t 300 "FAIL|TESTS|SCRIPT ERROR"
 done
 
@@ -96,4 +96,6 @@ pair test_net_early 120 110 3 "NET EARLY" --no-save
 
 echo "== Network: hired hands (the mate hires and dismisses, both see them work) =="
 pair test_net_hands 260 250 3 "NET HANDS" --no-save
+echo "== Network: the clock (the mate arrives into the host's night, then the host's morning) =="
+pair test_net_clock 240 230 3 "NET CLOCK" --no-save
 exit $fail

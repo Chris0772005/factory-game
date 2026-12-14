@@ -66,6 +66,8 @@ func hint(_player: Node) -> String:
 		return ""
 	if owned():
 		return "%s · habt ihr schon" % u.name
+	if not TownClock.is_open(get_tree(), &"shops"):
+		return "%s · %d $ – Hardware Store %s" % [u.name, u.cost, TownClock.closed_text(&"shops")]
 	if world.money < int(u.cost):
 		return "%s · %d $ – es fehlen noch %d $" % [u.name, u.cost, int(u.cost) - world.money]
 	return "[F] %s kaufen · %d $ – %s" % [u.name, u.cost, u.desc]
@@ -77,6 +79,8 @@ func interact(player: Node) -> void:
 		return
 	var world := get_tree().get_first_node_in_group(&"world") as GameWorld
 	if world == null or world.upgrades == null or owned():
+		return
+	if TownClock.shut(get_tree(), &"shops", interact_point() + Vector3(0, 0.4, 0)):
 		return
 	if world.upgrades.buy(upgrade):
 		if Network.is_online():

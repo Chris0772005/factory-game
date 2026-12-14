@@ -119,7 +119,7 @@ func _physics_process(delta: float) -> void:
 func deliver(kind: StringName) -> int:
 	var world := get_tree().get_first_node_in_group(&"world") as GameWorld
 	var i := order_for(kind)
-	if not Network.is_sim_authority() or world == null or i < 0:
+	if not Network.is_sim_authority() or world == null or i < 0 or not TownClock.is_open(get_tree(), &"shops"):
 		return 0
 	var o := orders[i]
 	o.done = int(o.done) + 1
@@ -135,7 +135,8 @@ func deliver(kind: StringName) -> int:
 
 func toss_accepts(body: Node3D) -> bool:
 	var item := body as Item
-	return item != null and not (item is ScrapBucket) and order_for(item.kind) >= 0
+	# (After hours nobody is at the counter: the piece stays in the hand.)
+	return item != null and not (item is ScrapBucket) and order_for(item.kind) >= 0 and TownClock.is_open(get_tree(), &"shops")
 
 
 func toss_point() -> Vector3:
@@ -163,6 +164,8 @@ func toss_place(body: Node3D) -> bool:
 ## Host: every piece in `bucket` that is asked for goes over the counter. Returns how many.
 func take_from(bucket: ScrapBucket) -> int:
 	if not Network.is_sim_authority():
+		return 0
+	if TownClock.shut(get_tree(), &"shops", _counter_point() + Vector3(0, 0.6, 0)):
 		return 0
 	var sent := 0
 	var sum := 0
@@ -197,6 +200,8 @@ func wanted_in(bucket: ScrapBucket) -> int:
 
 
 func bucket_hint(bucket: ScrapBucket) -> String:
+	if not TownClock.is_open(get_tree(), &"shops"):
+		return "Post Office · %s" % TownClock.closed_text(&"shops")
 	# Only the host knows what is in the bucket; the others are offered the hand-over as such.
 	if not Network.is_sim_authority():
 		return "[F] Bestellte Stücke aus dem Eimer am Postschalter abgeben" if bucket.count > bucket.hot else "Post: im Eimer ist nichts, was gerade bestellt ist"
@@ -250,6 +255,8 @@ func interact(_player: Node) -> void:
 
 
 func hint(_player: Node) -> String:
+	if not TownClock.is_open(get_tree(), &"shops"):
+		return "Post Office · %s" % TownClock.closed_text(&"shops")
 	var parts: Array[String] = []
 	for o in orders:
 		if float(o.rest) > 0.0 or o.kind == &"":

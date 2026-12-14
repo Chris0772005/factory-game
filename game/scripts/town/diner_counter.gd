@@ -36,6 +36,8 @@ func hint(_player: Node) -> String:
 	var minutes := int(float(item.seconds) / 60.0)
 	if boost and float(boost.left.get(kind, 0.0)) > 20.0:
 		return "%s wirkt noch (%d:%02d)" % [item.name, int(boost.left[kind]) / 60, int(boost.left[kind]) % 60]
+	if not TownClock.is_open(get_tree(), &"diner"):
+		return "%s · Molly's Diner %s" % [item.name, TownClock.closed_text(&"diner")]
 	if world and world.money < int(item.price):
 		return "%s · %d $ – dafür reicht das Geld noch nicht" % [item.name, item.price]
 	return "[F] %s für alle · %d $ – %d Minuten %s" % [item.name, item.price, minutes, item.text]
@@ -51,6 +53,8 @@ func interact(player: Node) -> void:
 		return
 	# Still plenty left: nobody pays twice by mistake.
 	if float(boost.left.get(kind, 0.0)) > 20.0:
+		return
+	if TownClock.shut(get_tree(), &"diner", interact_point() + Vector3(0, 0.5, 0)):
 		return
 	var item: Dictionary = CrewBoost.MENU[kind]
 	if boost.order(kind):

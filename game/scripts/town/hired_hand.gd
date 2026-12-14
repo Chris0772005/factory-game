@@ -266,6 +266,8 @@ func hint(player: Node) -> String:
 	var money := world.money if world else 0
 	match state:
 		State.WAITING:
+			if not TownClock.is_open(get_tree(), &"shops"):
+				return "%s · %s · Labour Exchange %s" % [who.name, who.job, TownClock.closed_text(&"shops")]
 			if money < int(who.fee):
 				return "%s · %s: %s · Handgeld %d $ (euch fehlen %d $), dann %d $ pro Minute" % [
 					who.name, who.job, who.does, who.fee, int(who.fee) - money, who.wage]
@@ -318,6 +320,8 @@ func interact(_player: Node) -> void:
 	var who := info()
 	match state:
 		State.WAITING:
+			if TownClock.shut(get_tree(), &"shops", _head()):
+				return
 			if world.money < int(who.fee):
 				world.popup_all(_head(), "Handgeld: %d $" % who.fee, UITheme.BAD)
 				return
