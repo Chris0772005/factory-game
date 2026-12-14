@@ -6,6 +6,10 @@ extends Node3D
 ## stall sign (Art Bible 12: signs are painted/chalked boards, not floating
 ## UI). `pop()` gives the elastic 1.15 -> 1.0 bounce on a sale (Art Bible
 ## 9.3). Visual only: SellCrate keeps its wall and floor colliders.
+## Crate and board frame are a model made in Blender (tools/blender/sell_crate.py, MODEL, sized for
+## SellCrate.SIZE); the game puts its scans on them and adds the wood wool, stencils and chalk.
+
+const MODEL := "res://assets/models/machinery/sell_crate.glb"
 
 var _root: Node3D
 var _pop := 0.0
@@ -21,35 +25,13 @@ func build(size: Vector3) -> void:
 	rng.seed = 2024
 	var hx := size.x * 0.5
 	var hz := size.z * 0.5
+	var model := StationModel.parts(MODEL)
 	var wood := StationKit.wood("crate", {base_color = Color("#a57a4f"), grain_color = Color("#6e4d31"), weathering = 0.45, variation = 0.16})
 	var dark := StationKit.wood("crate_posts", {base_color = Color("#7d5a3d"), grain_color = Color("#4f3725"), weathering = 0.35})
-	var slats := []
-	var posts := []
-	for sx: float in [-1.0, 1.0]:
-		for sz: float in [-1.0, 1.0]:
-			posts.append(EnvMesh.piece(EnvMesh.box(Vector3(0.075, size.y, 0.075), 0.01, 1), Transform3D(Basis(), Vector3(sx * (hx - 0.04), size.y * 0.5, sz * (hz - 0.04))), rng.randf()))
-	var rows := [0.11, 0.34, 0.585]
-	for y: float in rows:
-		for s: float in [-1.0, 1.0]:
-			var b := Basis(Vector3.BACK, StationKit.jitter(rng, 0.8))
-			slats.append(EnvMesh.piece(EnvMesh.box(Vector3(size.x + 0.02, 0.17, 0.028), 0.008, 1), Transform3D(b, Vector3(0, y, s * (hz + 0.006))), rng.randf(), Vector3.RIGHT))
-			var e := Basis(Vector3.RIGHT, StationKit.jitter(rng, 0.8))
-			slats.append(EnvMesh.piece(EnvMesh.box(Vector3(0.028, 0.17, size.z - 0.03), 0.008, 1), Transform3D(e, Vector3(s * (hx + 0.006), y, 0)), rng.randf(), Vector3.BACK))
-	for i in 4:
-		slats.append(EnvMesh.piece(EnvMesh.box(Vector3(size.x - 0.06, 0.03, size.z / 4.0 - 0.012), 0.006, 1), Transform3D(Basis(), Vector3(0, 0.05, -hz + size.z / 8.0 * (2 * i + 1))), rng.randf(), Vector3.RIGHT))
-	# Skids.
-	for x: float in [-hx + 0.12, hx - 0.12]:
-		posts.append(EnvMesh.piece(EnvMesh.box(Vector3(0.08, 0.035, size.z + 0.04), 0.008, 1), Transform3D(Basis(), Vector3(x, 0.0175, 0)), rng.randf(), Vector3.BACK))
-	StationKit.add_merged(_root, slats, wood)
-	StationKit.add_merged(_root, posts, dark)
 	var iron := StationKit.metal("crate_caps", {steel_color = Color("#3d3b39"), rust = 0.55, dents = 0.2, metallic_steel = 0.5})
-	var caps := []
-	for sx: float in [-1.0, 1.0]:
-		for sz: float in [-1.0, 1.0]:
-			var c := Vector3(sx * (hx + 0.012), size.y - 0.04, sz * (hz + 0.012))
-			caps.append(EnvMesh.piece(EnvMesh.box(Vector3(0.1, 0.08, 0.006), 0.002, 1), Transform3D(Basis(), c + Vector3(-sx * 0.04, 0, 0))))
-			caps.append(EnvMesh.piece(EnvMesh.box(Vector3(0.006, 0.08, 0.1), 0.002, 1), Transform3D(Basis(), c + Vector3(0, 0, -sz * 0.04))))
-	StationKit.add_merged(_root, caps, iron)
+	StationModel.add(_root, model, "crate_slats", wood)
+	StationModel.add(_root, model, "crate_posts", dark)
+	StationModel.add(_root, model, "crate_iron", iron)
 	# Wood wool bedding.
 	var straw := StationKit.surface("woodwool", {base_color = Color("#cfb07a"), macro = 0.2, grain = 0.3, roughness_base = 0.97,
 		noise_scale = 6.0, contact_dark = 0.0})
@@ -59,29 +41,22 @@ func build(size: Vector3) -> void:
 		fluff.append(EnvMesh.piece(StationKit.chunk(rng.randf_range(0.17, 0.24), 30 + i, 0.4, 0.3), Transform3D(Basis(Vector3.UP, rng.randf() * TAU), p)))
 	StationKit.add_merged(_root, fluff, straw)
 	var ink := Color(0.13, 0.12, 0.13, 0.78)
-	StationKit.label(_root, "SALE", Transform3D(Basis(), Vector3(0, 0.34, hz + 0.022)), 84, ink, 700, 0.0019)
-	StationKit.label(_root, "MOLTEN MATES  ·  GIESSEREI", Transform3D(Basis(), Vector3(0, 0.585, hz + 0.022)), 40, ink, 600, 0.0019)
-	_chalkboard(size)
+	StationKit.label(_root, "SALE", Transform3D(Basis(), Vector3(0, 0.34, hz + 0.0245)), 84, ink, 700, 0.0019)
+	StationKit.label(_root, "MOLTEN MATES  ·  GIESSEREI", Transform3D(Basis(), Vector3(0, 0.585, hz + 0.0245)), 40, ink, 600, 0.0019)
+	_chalkboard(size, model)
 
 
-## Market-stall chalkboard on two stakes behind the crate.
-func _chalkboard(size: Vector3) -> void:
+## Market-stall chalkboard on two posts behind the crate: frame, ledge and posts from the model.
+func _chalkboard(size: Vector3, model: Dictionary) -> void:
 	var z := -size.z * 0.5 - 0.09
 	var frame_wood := StationKit.wood("chalk_frame", {base_color = Color("#8a6446"), grain_color = Color("#5a3f2c"), weathering = 0.35})
+	var screws := StationKit.metal("chalk_screws", {steel_color = Color("#6f6a62"), rust = 0.45, dents = 0.0, metallic_steel = 0.7})
+	StationModel.add(_root, model, "board_frame", frame_wood)
+	StationModel.add(_root, model, "board_screws", screws, false, false)
 	var w := 0.78
 	var h := 0.5
 	var cy := 1.12
 	var b := Basis(Vector3.RIGHT, -0.08)
-	var parts := []
-	for x: float in [-w * 0.5 + 0.03, w * 0.5 - 0.03]:
-		parts.append(EnvMesh.piece(EnvMesh.box(Vector3(0.05, cy + h * 0.5 + 0.06, 0.05), 0.008, 1), Transform3D(Basis(), Vector3(x, (cy + h * 0.5 + 0.06) * 0.5, z - 0.03)), 0.2))
-	parts.append(EnvMesh.piece(EnvMesh.box(Vector3(w, 0.05, 0.035), 0.008, 1), Transform3D(b, Vector3(0, cy + h * 0.5, z)), 0.4, Vector3.RIGHT))
-	parts.append(EnvMesh.piece(EnvMesh.box(Vector3(w, 0.05, 0.035), 0.008, 1), Transform3D(b, Vector3(0, cy - h * 0.5, z) + b * Vector3(0, 0, 0)), 0.6, Vector3.RIGHT))
-	for x: float in [-w * 0.5, w * 0.5]:
-		parts.append(EnvMesh.piece(EnvMesh.box(Vector3(0.05, h + 0.05, 0.035), 0.008, 1), Transform3D(b, Vector3(x, cy, z)), 0.8))
-	# Chalk ledge.
-	parts.append(EnvMesh.piece(EnvMesh.box(Vector3(w * 0.6, 0.015, 0.05), 0.004, 1), Transform3D(b, Vector3(0, cy - h * 0.5 - 0.02, z + 0.035)), 0.5, Vector3.RIGHT))
-	StationKit.add_merged(_root, parts, frame_wood)
 	var slate := StationKit.unique("station_chalk")
 	var face := Transform3D(b, Vector3(0, cy, z + 0.006))
 	StationKit.add(_root, StationKit.sheet(w - 0.03, h - 0.03, 1), slate, face)

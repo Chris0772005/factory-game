@@ -5,10 +5,14 @@ extends Node
 ## `-- --shots=furnace,bellows,flue,crucible,mold,mold_top,break --out=/abs/dir` -> hall_<shot>.png.
 ## `break` strikes the mould open first and shoots its sand in flight. Run with `--fixed-fps 30`, so the
 ## clods fly by game time and not by the software renderer's slow frames.
+## `--level=garage` stages the garage instead (its furnace, moulds and workshop stations); the workshop
+## shots `bench,vise,lamp,trough,crate,board` frame the pattern bench, quench trough, sell crate and order
+## board of whichever level is loaded.
 
 var world: GameWorld
 var _shots: PackedStringArray = ["furnace"]
 var _out := "."
+var _level := "scrap_hall"
 
 
 func _ready() -> void:
@@ -18,14 +22,17 @@ func _ready() -> void:
 			_shots = arg.trim_prefix("--shots=").split(",")
 		elif arg.begins_with("--out="):
 			_out = arg.trim_prefix("--out=")
-	world = load("res://scenes/scrap_hall.tscn").instantiate()
+		elif arg.begins_with("--level="):
+			_level = arg.trim_prefix("--level=")
+	world = load("res://scenes/%s.tscn" % _level).instantiate()
 	add_child(world)
 	_stage.call_deferred()
 
 
 func _stage() -> void:
 	await get_tree().physics_frame
-	world.upgrades.load_save(["foundry_corner"])
+	if _level == "scrap_hall":
+		world.upgrades.load_save(["foundry_corner"])
 	await _frames(4)
 	var furnace: Furnace = world.find_children("*", "Furnace", true, false)[0]
 	furnace.heat = 0.9
@@ -61,6 +68,18 @@ func _stage() -> void:
 		"mold_top": [m + Vector3(0.3, 2.0, 1.0), m + Vector3(0, 0.35, 0)],
 		"break": [m + Vector3(1.6, 1.4, 2.4), m + Vector3(0, 0.6, 0)],
 	}
+	# Workshop stations, framed from their working side (local +z) wherever they stand.
+	for spec: Array in [["bench", "ModelBench", Vector3(0.9, 1.7, 1.6), Vector3(0, 0.8, 0)],
+			["vise", "ModelBench", Vector3(-0.25, 1.2, 0.85), Vector3(-0.5, 1.0, 0.38)],
+			["lamp", "ModelBench", Vector3(0.75, 1.5, 0.55), Vector3(0.3, 1.2, -0.15)],
+			["trough", "QuenchTrough", Vector3(-1.2, 1.5, 1.6), Vector3(0, 0.35, 0)],
+			["crate", "SellCrate", Vector3(1.4, 1.5, 1.9), Vector3(0, 0.55, -0.2)],
+			["board", "OrderBoard", Vector3(0.6, 1.6, 2.2), Vector3(0, 1.55, 0)]]:
+		var found := world.find_children("*", spec[1], true, false)
+		if found.is_empty():
+			continue
+		var node := found[0] as Node3D
+		views[spec[0]] = [node.global_transform * (spec[2] as Vector3), node.global_transform * (spec[3] as Vector3)]
 	await _frames(110)
 	for name in _shots:
 		var v: Array = views.get(name, views["furnace"])

@@ -7,6 +7,8 @@ extends Node3D
 ## failed attempts, a finished wooden star pattern, a beer mug and an
 ## anglepoise lamp whose warm spot light pools on the paper. Visual only:
 ## ModelBench keeps its top collider (1.4 x 0.08 x 0.8 at y 0.9).
+## Top, frame, vise and lamp are a model made in Blender (tools/blender/model_bench.py, MODEL); the game
+## puts its scans on them. `turn_vise()` gives the tommy bar a turn and opens the jaw a little.
 
 const TOP := 0.94
 const SIZE := Vector2(1.4, 0.8)
@@ -14,6 +16,15 @@ const PAPER_AT := Vector3(-0.12, TOP + 0.002, 0.03)
 const PAPER_YAW := -0.1
 const PAPER_SIZE := Vector2(0.56, 0.4)
 const LAMP_LIGHT := Color("#ffd9a0")
+const MODEL := "res://assets/models/machinery/model_bench.glb"
+
+var _model: Dictionary
+var _vise_jaw: Node3D
+var _vise_handle: Node3D
+var _vise_rest := Vector3.ZERO
+var _vise_turn := 0.0
+var _vise_open := false
+var _vise_tween: Tween
 
 
 func build() -> void:
@@ -21,6 +32,7 @@ func build() -> void:
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3141
+	_model = StationModel.parts(MODEL)
 	_frame(rng)
 	_vise()
 	_paper()
@@ -29,57 +41,43 @@ func build() -> void:
 	_clutter(rng)
 
 
-func _frame(rng: RandomNumberGenerator) -> void:
+func _frame(_rng: RandomNumberGenerator) -> void:
 	var top_wood := StationKit.wood("bench_top", {base_color = Color("#b38a62"), grain_color = Color("#7a5638"), weathering = 0.12,
 		variation = 0.2, grain_strength = 0.6})
 	var frame_wood := StationKit.wood("bench_frame", {base_color = Color("#8a5f40"), grain_color = Color("#553826"), weathering = 0.25})
-	var strips := []
-	var n := 7
-	var w := SIZE.y / n
-	for i in n:
-		var z := -SIZE.y * 0.5 + w * (i + 0.5)
-		strips.append(EnvMesh.piece(EnvMesh.box(Vector3(SIZE.x, 0.08, w - 0.002), 0.008, 1), Transform3D(Basis(), Vector3(0, TOP - 0.04, z)), rng.randf(), Vector3.RIGHT))
-	StationKit.add_merged(self, strips, top_wood)
-	var parts := []
-	for x: float in [-0.6, 0.6]:
-		for z: float in [-0.31, 0.31]:
-			parts.append(EnvMesh.piece(EnvMesh.box(Vector3(0.09, TOP - 0.08, 0.09), 0.012, 1), Transform3D(Basis(), Vector3(x, (TOP - 0.08) * 0.5, z)), rng.randf()))
-	for z: float in [-0.31, 0.31]:
-		parts.append(EnvMesh.piece(EnvMesh.box(Vector3(1.11, 0.1, 0.03), 0.008, 1), Transform3D(Basis(), Vector3(0, TOP - 0.13, z * 1.05)), rng.randf(), Vector3.RIGHT))
-		parts.append(EnvMesh.piece(EnvMesh.box(Vector3(1.11, 0.06, 0.05), 0.008, 1), Transform3D(Basis(), Vector3(0, 0.17, z)), rng.randf(), Vector3.RIGHT))
-	for x: float in [-0.6, 0.6]:
-		parts.append(EnvMesh.piece(EnvMesh.box(Vector3(0.03, 0.1, 0.53), 0.008, 1), Transform3D(Basis(), Vector3(x * 1.04, TOP - 0.13, 0)), rng.randf(), Vector3.BACK))
-		parts.append(EnvMesh.piece(EnvMesh.box(Vector3(0.05, 0.06, 0.53), 0.008, 1), Transform3D(Basis(), Vector3(x, 0.17, 0)), rng.randf(), Vector3.BACK))
-	# Slatted shelf on the stretchers.
-	for i in 5:
-		var z := -0.24 + i * 0.12
-		parts.append(EnvMesh.piece(EnvMesh.box(Vector3(1.11, 0.022, 0.1), 0.006, 1), Transform3D(Basis(Vector3.UP, StationKit.jitter(rng, 0.6)), Vector3(0, 0.211, z)), rng.randf(), Vector3.RIGHT))
-	StationKit.add_merged(self, parts, frame_wood)
-	# Coach bolts through every leg into the aprons and the stretchers (MachineDetail, Stufe U12).
-	var d := MachineDetail.Parts.new()
-	for x: float in [-0.6, 0.6]:
-		for z: float in [-0.31, 0.31]:
-			for y: float in [TOP - 0.155, TOP - 0.105, 0.17]:
-				MachineDetail.bolt(d, Vector3(x, y, z + signf(z) * 0.045), Vector3(0, 0, signf(z)), 0.016, true)
-				MachineDetail.bolt(d, Vector3(x + signf(x) * 0.045, y, z), Vector3(signf(x), 0, 0), 0.016, true)
-	MachineDetail.commit(self, d)
+	StationModel.add(self, _model, "bench_top", top_wood)
+	StationModel.add(self, _model, "bench_frame", frame_wood)
 
 
-## Bench vise at the front-left corner.
+## Cast parallel vise at the front-left corner: the jaw slides on its bar, the tommy bar turns the spindle.
 func _vise() -> void:
 	var iron := StationKit.metal("vise", {paint_color = Color("#3d5f6a"), paint = 0.8, rust = 0.3, dents = 0.2, roughness_paint = 0.5})
-	var x := -0.5
-	var z := SIZE.y * 0.5
-	var parts := [
-		EnvMesh.piece(EnvMesh.box(Vector3(0.16, 0.06, 0.12), 0.01, 1), Transform3D(Basis(), Vector3(x, TOP - 0.11, z - 0.02))),
-		EnvMesh.piece(EnvMesh.box(Vector3(0.16, 0.12, 0.04), 0.01, 1), Transform3D(Basis(), Vector3(x, TOP - 0.03, z + 0.04))),
-		EnvMesh.piece(EnvMesh.cylinder(0.012, 0.012, 0.16, 8), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(x, TOP - 0.06, z + 0.1))),
-		EnvMesh.piece(EnvMesh.cylinder(0.025, 0.025, 0.03, 10), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(x, TOP - 0.06, z + 0.17))),
-		EnvMesh.piece(EnvMesh.cylinder(0.007, 0.007, 0.22, 6), Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(x, TOP - 0.06, z + 0.18))),
-		EnvMesh.piece(EnvMesh.sphere(0.014, 8, 4), Transform3D(Basis(), Vector3(x - 0.11, TOP - 0.06, z + 0.18))),
-		EnvMesh.piece(EnvMesh.sphere(0.014, 8, 4), Transform3D(Basis(), Vector3(x + 0.11, TOP - 0.06, z + 0.18))),
-	]
-	StationKit.add_merged(self, parts, iron)
+	var bright := StationKit.metal("vise_steel", {steel_color = Color("#7d8186"), rust = 0.25, dents = 0.0, metallic_steel = 0.8,
+		roughness_steel = 0.4})
+	StationModel.add(self, _model, "vise_body", iron)
+	StationModel.add(self, _model, "vise_steel", bright)
+	_vise_jaw = Node3D.new()
+	_vise_jaw.position = StationModel.pivot(_model, "vise_jaw")
+	_vise_rest = _vise_jaw.position
+	add_child(_vise_jaw)
+	StationModel.add(_vise_jaw, _model, "vise_jaw", iron, true)
+	_vise_handle = Node3D.new()
+	_vise_handle.position = StationModel.pivot(_model, "vise_handle") - _vise_rest
+	_vise_jaw.add_child(_vise_handle)
+	StationModel.add(_vise_handle, _model, "vise_handle", bright, true)
+
+
+## Half a turn of the tommy bar, opening and closing by turns; the jaw follows the thread 4 mm.
+func turn_vise() -> void:
+	if _vise_handle == null:
+		return
+	if _vise_tween != null and _vise_tween.is_valid():
+		_vise_tween.kill()
+	_vise_open = not _vise_open
+	_vise_turn = PI if _vise_open else 0.0
+	_vise_tween = create_tween()
+	_vise_tween.tween_property(_vise_handle, "rotation:z", _vise_turn, 0.6).set_trans(Tween.TRANS_SINE)
+	_vise_tween.parallel().tween_property(_vise_jaw, "position:z", _vise_rest.z + (0.004 if _vise_open else 0.0), 0.6)
 
 
 ## The sketch sheet, taped down, with a cat drawn on it in pencil.
@@ -116,7 +114,7 @@ func _paper() -> void:
 
 func _tools(rng: RandomNumberGenerator) -> void:
 	var pencil_colors := [Color("#3f6b57"), Color("#8f3e35"), Color("#3e5d86")]
-	var placements := [[Vector3(0.24, TOP + 0.005, 0.12), 1.2], [Vector3(0.21, TOP + 0.005, -0.04), 0.35], [Vector3(-0.42, TOP + 0.005, 0.27), -0.2]]
+	var placements := [[Vector3(0.24, TOP + 0.005, 0.12), 1.2], [Vector3(0.21, TOP + 0.005, -0.04), 0.35], [Vector3(-0.3, TOP + 0.005, 0.22), -0.2]]
 	var wood_tip := StationKit.wood("pencil_wood", {base_color = Color("#d4ad7f"), grain_color = Color("#a8825a"), weathering = 0.0})
 	var lead := StationKit.surface("pencil_lead", {base_color = Color("#2b2a2e"), roughness_base = 0.4, contact_dark = 0.0})
 	for i in placements.size():
@@ -156,39 +154,11 @@ func _tools(rng: RandomNumberGenerator) -> void:
 func _lamp() -> void:
 	var enamel := StationKit.metal("lamp", {paint_color = Color("#3f7f86"), paint = 0.92, rust = 0.1, dents = 0.0, roughness_paint = 0.4})
 	var steel := StationKit.metal("lamp_steel", {steel_color = Color("#8d8f93"), rust = 0.05, dents = 0.0, metallic_steel = 0.85, roughness_steel = 0.3})
-	var base := Vector3(0.5, TOP, -0.27)
-	var elbow := Vector3(0.38, TOP + 0.44, -0.2)
+	StationModel.add(self, _model, "lamp_enamel", enamel)
+	StationModel.add(self, _model, "lamp_steel", steel)
 	var head := Vector3(0.1, TOP + 0.44, -0.06)
 	var target := PAPER_AT + Vector3(0.02, 0, 0.02)
 	var dir := (target - head).normalized()
-	var parts := [
-		EnvMesh.piece(EnvMesh.cylinder(0.065, 0.075, 0.025, 16), Transform3D(Basis(), base + Vector3(0, 0.0125, 0))),
-		EnvMesh.piece(EnvMesh.cylinder(0.018, 0.022, 0.04, 10), Transform3D(Basis(), base + Vector3(0, 0.045, 0))),
-	]
-	var shade_prof := PackedVector2Array([Vector2(0.078, 0.0), Vector2(0.073, 0.03), Vector2(0.042, 0.08), Vector2(0.024, 0.11),
-		Vector2(0.0, 0.116), Vector2(0.0, 0.106), Vector2(0.019, 0.1), Vector2(0.037, 0.076), Vector2(0.068, 0.028),
-		Vector2(0.073, 0.0), Vector2(0.078, -0.001)])
-	parts.append(EnvMesh.piece(StationKit.lathe(shade_prof, 18, 50.0), Transform3D(StationKit.basis_y(-dir), head + dir * 0.02)))
-	StationKit.add_merged(self, parts, enamel)
-	var arm_parts := []
-	var pivot := base + Vector3(0, 0.06, 0)
-	for side: float in [-0.012, 0.012]:
-		var off := Vector3(0, 0, side)
-		arm_parts.append(EnvMesh.piece(StationKit.tube(PackedVector3Array([pivot + off, elbow + off]), 0.005, 6), Transform3D()))
-		arm_parts.append(EnvMesh.piece(StationKit.tube(PackedVector3Array([elbow + off, head - dir * 0.03 + off]), 0.005, 6), Transform3D()))
-	arm_parts.append(EnvMesh.piece(EnvMesh.cylinder(0.012, 0.012, 0.04, 8), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), elbow)))
-	arm_parts.append(EnvMesh.piece(EnvMesh.cylinder(0.012, 0.012, 0.04, 8), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), pivot)))
-	# Balance spring along the lower arm.
-	var coil := PackedVector3Array()
-	var along := elbow - pivot
-	var u := along.normalized().cross(Vector3.BACK).normalized()
-	var v := along.normalized().cross(u)
-	for i in 121:
-		var t := i / 120.0
-		var a := t * TAU * 14.0
-		coil.append(pivot + along * (0.2 + t * 0.55) + (u * cos(a) + v * sin(a)) * 0.007 + u * 0.022)
-	arm_parts.append(EnvMesh.piece(StationKit.tube(coil, 0.0015, 4, false), Transform3D()))
-	StationKit.add_merged(self, arm_parts, steel)
 	var glow := StandardMaterial3D.new()
 	glow.albedo_color = Color("#fff1d6")
 	glow.emission_enabled = true

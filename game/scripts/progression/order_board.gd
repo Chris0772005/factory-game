@@ -9,6 +9,7 @@ extends Node3D
 signal changed
 
 const SLOTS := 3
+const MODEL := "res://assets/models/machinery/order_board.glb"
 ## Seconds until an empty slot gets a new order.
 const REFILL_DELAY := 12.0
 ## Order templates. kind: &"statue" (a BronzeStatue) or &"cast" (a CastPiece of
@@ -62,6 +63,7 @@ var _refill := [0.0, 0.0, 0.0]
 ## Pieces delivered per slot (series orders).
 var _progress := [0, 0, 0]
 var _cards: Array[Label3D] = []
+var _hangers: Array[Node3D] = []
 
 
 func _ready() -> void:
@@ -252,39 +254,46 @@ func interact(_player: Node) -> void:
 
 # --- Art -------------------------------------------------------------------------
 
-## Wall-mounted cork board (faces +Z): frame, three pinned paper cards with text.
+## Wall-mounted cork board (faces +Z): frame, cord and hook, the header pinned across the top of the cork,
+## three pinned paper cards with text. The shapes
+## are a model made in Blender (tools/blender/order_board.py); each card hangs from its pin and stirs a little.
 func _build_art() -> void:
 	if not StationKit.visual():
 		return
+	var model := StationModel.parts(MODEL)
 	var frame := StationKit.wood("order_frame", {base_color = Color("#6d4c32"), weathering = 0.2})
 	var cork := EnvMesh.surface("order_cork", {base_color = Color("#b98a5a"), stain_color = Color("#8a6040"), stains = 0.4,
 		roughness_base = 0.95, macro = 0.15, grain = 0.2, noise_scale = 8.0})
+	var iron := StationKit.metal("order_hook", {steel_color = Color("#3d3b39"), rust = 0.5, dents = 0.0, metallic_steel = 0.6})
+	StationModel.add(self, model, "board_cork", cork)
+	StationModel.add(self, model, "board_frame", frame)
+	StationModel.add(self, model, "board_hook", iron, false, false)
 	var size := Vector2(1.5, 0.95)
 	var y := 1.55
-	StationKit.add(self, EnvMesh.box(Vector3(size.x, size.y, 0.03), 0.004), cork, Transform3D(Basis(), Vector3(0, y, 0.015)))
-	var bars := []
-	for s: float in [-1.0, 1.0]:
-		bars.append(EnvMesh.piece(EnvMesh.box(Vector3(size.x + 0.1, 0.05, 0.05)), Transform3D(Basis(), Vector3(0, y + s * (size.y + 0.05) * 0.5, 0.03))))
-		bars.append(EnvMesh.piece(EnvMesh.box(Vector3(0.05, size.y, 0.05)), Transform3D(Basis(), Vector3(s * (size.x + 0.05) * 0.5, y, 0.03))))
-	StationKit.add_merged(self, bars, frame)
-	StationKit.label(self, "OFF THE BOOKS" if dark else "ORDERS", Transform3D(Basis(), Vector3(0, y + size.y * 0.5 + 0.12, 0.04)), 96, Color("#6a231c") if dark else Color("#f0e2c4"), 800, 0.0016)
+	StationKit.label(self, "OFF THE BOOKS" if dark else "ORDERS", Transform3D(Basis(), Vector3(0, y + size.y * 0.5 - 0.1, 0.033)), 96, Color("#6a231c") if dark else Color("#f0e2c4"), 800, 0.0016)
 	var paper := StationKit.paper()
 	var pin := StandardMaterial3D.new()
 	pin.albedo_color = Color("#c0392b")
+	pin.roughness = 0.35
+	StationModel.add(self, model, "pins", pin, false, false)
 	for i in SLOTS:
 		var x := -size.x * 0.5 + size.x * (i + 0.5) / SLOTS
 		var tilt: float = [-0.05, 0.03, -0.02][i]
-		var card := MeshInstance3D.new()
-		card.mesh = EnvMesh.box(Vector3(0.42, 0.62, 0.006), 0.002)
-		card.material_override = paper
-		card.transform = Transform3D(Basis(Vector3.BACK, tilt), Vector3(x, y - 0.03, 0.04))
-		add_child(card)
-		var p := MeshInstance3D.new()
-		p.mesh = EnvMesh.sphere(0.018, 8, 5)
-		p.material_override = pin
-		p.position = Vector3(x, y + 0.24, 0.05)
-		add_child(p)
-		var l := StationKit.label(self, "", Transform3D(Basis(Vector3.BACK, tilt), Vector3(x, y - 0.03, 0.046)), 30, Color("#2a2522"), 700, 0.0011)
+		var hang := Node3D.new()
+		hang.position = StationModel.pivot(model, "card_%d" % i)
+		add_child(hang)
+		_hangers.append(hang)
+		StationModel.add(hang, model, "card_%d" % i, paper, true, false)
+		var l := StationKit.label(hang, "", Transform3D(Basis(Vector3.BACK, tilt), Vector3(x, y - 0.03, 0.0345) - hang.position), 30, Color("#2a2522"), 700, 0.0011)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.width = 340
 		_cards.append(l)
+
+
+## The cards stir in the draught of the hall, each a little out of step.
+func _process(_delta: float) -> void:
+	var t := Time.get_ticks_msec() * 0.001
+	for i in _hangers.size():
+		var h: Node3D = _hangers[i]
+		# Negative x swings the lower edge away from the cork, never into it.
+		h.rotation = Vector3(-0.012 + sin(t * 0.9 + i * 2.1) * 0.01, 0.0, sin(t * 0.7 + i * 1.3) * 0.008)

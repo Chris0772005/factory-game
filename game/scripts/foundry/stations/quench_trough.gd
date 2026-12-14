@@ -6,6 +6,7 @@ extends Node3D
 
 const SIZE := Vector3(1.5, 0.62, 0.72)
 const WATER_Y := 0.5
+const MODEL := "res://assets/models/machinery/quench_trough.glb"
 ## Bucket reach from the tub's rim (horizontal, m): the carried bucket hangs
 ## ~0.7 m in front of the worker, so they stand about that far off the rim.
 const REACH := 1.4
@@ -41,69 +42,50 @@ func _build_collision() -> void:
 		StationKit.box_collider(self, Vector3(t, h, SIZE.z), Transform3D(Basis(), Vector3(s * (SIZE.x - t) * 0.5, h * 0.5, 0)))
 
 
+## Tub, lime band, brick piers and the water's outline are a model made in Blender
+## (tools/blender/quench_trough.py); the game puts its scans and the water shader on them.
 func _build_art() -> void:
+	var model := StationModel.parts(MODEL)
 	# (A galvanised tub: sheet steel with the yellowish rust of zinc gone thin.)
 	var steel := StationKit.metal("trough_steel", {scan = StationKit.METAL_SHEET, steel_color = Color("#9fa6a9"), rust = 0.3, dents = 0.15,
 		metallic_steel = 0.5, roughness_steel = 0.45})
-	# (Photographed brick, as the walls of the halls.)
-	var brick := EnvMesh.scan("trough_brick_feet", "red_brick_03", {drift = 0.15})
-	var hx := SIZE.x * 0.5
-	var hz := SIZE.z * 0.5
-	# Tub: tapered walls with a rolled rim, riveted seams.
-	var tub := []
-	var wall := 0.025
-	for s: float in [-1.0, 1.0]:
-		tub.append(EnvMesh.piece(EnvMesh.box(Vector3(SIZE.x, SIZE.y - 0.12, wall), 0.006), Transform3D(Basis(Vector3.RIGHT, s * 0.06), Vector3(0, 0.12 + (SIZE.y - 0.12) * 0.5, s * (hz - wall * 0.5)))))
-		tub.append(EnvMesh.piece(EnvMesh.box(Vector3(wall, SIZE.y - 0.12, SIZE.z), 0.006), Transform3D(Basis(Vector3.BACK, -s * 0.06), Vector3(s * (hx - wall * 0.5), 0.12 + (SIZE.y - 0.12) * 0.5, 0))))
-		tub.append(EnvMesh.piece(StationKit.tube(PackedVector3Array([Vector3(-hx - 0.02, SIZE.y, s * (hz + 0.02)), Vector3(hx + 0.02, SIZE.y, s * (hz + 0.02))]), 0.018, 8), Transform3D()))
-		tub.append(EnvMesh.piece(StationKit.tube(PackedVector3Array([Vector3(s * (hx + 0.02), SIZE.y, -hz - 0.02), Vector3(s * (hx + 0.02), SIZE.y, hz + 0.02)]), 0.018, 8), Transform3D()))
-	tub.append(EnvMesh.piece(EnvMesh.box(Vector3(SIZE.x, 0.03, SIZE.z), 0.006), Transform3D(Basis(), Vector3(0, 0.135, 0))))
-	StationKit.add_merged(self, tub, steel)
-	var feet := []
-	for s: float in [-1.0, 1.0]:
-		feet.append(EnvMesh.piece(EnvMesh.box(Vector3(0.24, 0.12, SIZE.z + 0.04), 0.01), Transform3D(Basis(), Vector3(s * (hx - 0.2), 0.06, 0))))
-	StationKit.add_merged(self, feet, brick)
-	var water := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(SIZE.x - wall * 2.0 - 0.02, SIZE.z - wall * 2.0 - 0.02)
-	water.mesh = plane
+	StationModel.add(self, model, "trough_tub", steel)
+	var lime := StationKit.clay("trough_lime", {body_color = Color("#bdb6a4"), glaze = 0.0, cracks = 0.3, soot = 0.45,
+		soot_from = 0.0, soot_to = 0.6, roughness_base = 0.8, drip_amount = 0.0})
+	StationModel.add(self, model, "trough_scale", lime, false, false)
+	var brick := StationKit.clay("trough_brick", {body_color = Color("#86594d"), glaze = 0.0, cracks = 0.25, soot = 0.2,
+		soot_from = 0.0, soot_to = 0.3})
+	StationModel.add(self, model, "trough_bricks", brick)
 	_water_mat = ShaderMaterial.new()
 	_water_mat.shader = load("res://shaders/fx_water.gdshader")
-	water.material_override = _water_mat
-	water.position.y = WATER_Y
-	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(water)
-	StationKit.label(self, "WASSER", Transform3D(Basis(), Vector3(0, 0.36, hz + 0.03)), 72, Color("#e9e3d6"), 800, 0.0012)
+	var water := StationModel.add(self, model, "trough_water", _water_mat, false, false)
+	if water != null:
+		water.position.y = WATER_Y
+	# Stencilled on the front wall, which leans out a little toward the rim.
+	StationKit.label(self, "WASSER", Transform3D(Basis(Vector3.RIGHT, 0.06), Vector3(0, 0.36, SIZE.z * 0.5 + 0.0035)), 72, Color("#e9e3d6"), 800, 0.0012)
 	_build_details()
 
 
-## The small parts of the tub (MachineDetail, TECH_SPEC Modul Y, Stufe U12): rivets under the rolled
-## rim of both long sides and down the seams near the corners, a grab handle on either end, a drain
-## cock on a short pipe at the foot of one end.
+## The small parts of the tub (MachineDetail, TECH_SPEC Modul Y, Stufe U12): a grab handle high on either
+## end, a drain cock on a short pipe at the foot of one end. Seams and rivets are in the model.
 func _build_details() -> void:
 	var hx := SIZE.x * 0.5
-	var hz := SIZE.z * 0.5
 	var lean := 0.06
 	var d := MachineDetail.Parts.new()
 	for s: float in [-1.0, 1.0]:
-		# The long walls lean out toward the top: every part follows that lean.
-		var tilt := Basis(Vector3.RIGHT, s * lean)
-		var out := tilt * Vector3(0, 0, s)
-		var mid := Vector3(0, 0.12 + (SIZE.y - 0.12) * 0.5, s * (hz - 0.0125))
 		var skin := 0.0135
-		MachineDetail.rivet_row(d, mid + tilt * Vector3(-hx + 0.05, 0.2, s * skin), mid + tilt * Vector3(hx - 0.05, 0.2, s * skin), 15, out, 0.014)
-		for x: float in [-hx + 0.05, hx - 0.05]:
-			MachineDetail.rivet_row(d, mid + tilt * Vector3(x, -0.2, s * skin), mid + tilt * Vector3(x, 0.13, s * skin), 5, out, 0.014)
-		# The short walls lean the same way; a handle high on each.
+		# The short walls lean out toward the top: the handles follow that lean.
 		var end_tilt := Basis(Vector3.BACK, -s * lean)
 		var end_out := end_tilt * Vector3(s, 0, 0)
 		var end_mid := Vector3(s * (hx - 0.0125), 0.12 + (SIZE.y - 0.12) * 0.5, 0)
 		MachineDetail.handle(d, end_mid + end_tilt * Vector3(s * skin, 0.12, -0.09), end_mid + end_tilt * Vector3(s * skin, 0.12, 0.09), end_out, 0.05, 0.008)
-		MachineDetail.rivet_row(d, end_mid + end_tilt * Vector3(s * skin, 0.2, -hz + 0.06), end_mid + end_tilt * Vector3(s * skin, 0.2, hz - 0.06), 7, end_out, 0.014)
-	# Drain: a pipe stub with a flange and a small hand wheel, low on the right end.
-	var drain := Vector3(hx - 0.004, 0.2, 0.14)
+	# Drain: a pipe stub with a flange and a small hand wheel, low on the right end. The flange lies on the
+	# end wall, which leans out toward the top (its outside at y 0.2 is 0.17 * tan(lean) in from x 0.75).
+	var wall_x := hx + (0.2 - (0.12 + (SIZE.y - 0.12) * 0.5)) * tan(lean)
+	var wall_out := Vector3(cos(lean), -sin(lean), 0)
+	var drain := Vector3(wall_x, 0.2, 0.14)
 	d.steel.append(EnvMesh.piece(EnvMesh.cylinder(0.024, 0.024, 0.1, 10), Transform3D(Basis(Vector3.BACK, -PI * 0.5), drain + Vector3(0.05, 0, 0)), 0.5))
-	MachineDetail.flange(d, drain + Vector3(0.008, 0, 0), Vector3.RIGHT, 0.05, 0.01, 4, 0.012)
+	MachineDetail.flange(d, drain + wall_out * 0.005, wall_out, 0.05, 0.01, 4, 0.012)
 	d.steel.append(EnvMesh.piece(EnvMesh.cylinder(0.008, 0.008, 0.06, 6), Transform3D(Basis(), drain + Vector3(0.07, 0.04, 0)), 0.5))
 	MachineDetail.handwheel(d, drain + Vector3(0.07, 0.075, 0), Vector3.UP, 0.04)
 	MachineDetail.commit(self, d)
