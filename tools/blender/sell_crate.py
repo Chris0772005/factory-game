@@ -46,10 +46,10 @@ def crate():
     for sx in (-1, 1):
         for sz in (-1, 1):
             p = K.plank((SIZE[1], POST, POST), seed=sx * 2 + sz, warp=0.0008, rough=0.0007, split_ends=0.002)
-            posts.add(p, K.xform((sx * (HX - 0.04), SIZE[1] / 2, sz * (HZ - 0.04)), K.rot_z(math.pi / 2)), seed=random.random())
+            posts.add(p, K.xform((sx * (HX - 0.04), SIZE[1] / 2, sz * (HZ - 0.04)), K.rot_z(math.pi / 2)), seed=random.random(), axis=(1, 0, 0))
     for x in (-HX + 0.12, HX - 0.12):
         sk = K.plank((SIZE[2] + 0.04, 0.035, 0.08), seed=x * 9, warp=0.002, split_ends=0.003)
-        posts.add(sk, K.xform((x, 0.0175, 0), K.rot_y(math.pi / 2)), seed=random.random(), axis=(0, 0, 1))
+        posts.add(sk, K.xform((x, 0.0175, 0), K.rot_y(math.pi / 2)), seed=random.random(), axis=(1, 0, 0))
     for row, y in enumerate(ROWS):
         for s in (-1, 1):
             # Long sides: one board each, of its own width, warped and a touch off level; nailed at both posts.
@@ -69,7 +69,7 @@ def crate():
             e = K.plank((SIZE[2] - 0.03, SLAT_T, w), seed=row * 5 + s + 40, warp=0.003, rough=0.0007, split_ends=0.004)
             m = K.xform((s * (HX + 0.006), y + random.uniform(-0.004, 0.004), random.uniform(-0.005, 0.005)),
                 K.rot_y(math.pi / 2) @ K.rot_x(math.pi / 2))
-            slats.add(e, m, seed=random.random(), axis=(0, 0, 1))
+            slats.add(e, m, seed=random.random(), axis=(1, 0, 0))
             for ez in (-1, 1):
                 for dy in (-w * 0.25, w * 0.25):
                     iron.add(K.nail_head(), K.xform((s * (HX + 0.006 + SLAT_T / 2 - 0.0008), y + dy,
@@ -124,7 +124,7 @@ def board():
             ((BOARD_W / 2, 0, 0), K.rot_z(-math.pi / 2), BOARD_H + fw),
             ((-BOARD_W / 2, 0, 0), K.rot_z(math.pi / 2), BOARD_H + fw))):
         frame.add(mitred(length, fw, ft), K.xform(centre + tilt @ Vector(pos), tilt @ rot), seed=0.2 + side * 0.2,
-            axis=tuple(rot @ Vector((1, 0, 0))))
+            axis=(1, 0, 0))
     # Chalk ledge under the board.
     ledge = K.plank((BOARD_W * 0.6, 0.015, 0.05), seed=3.0, warp=0.0, rough=0.0004)
     frame.add(ledge, K.xform(centre + tilt @ Vector((0, -BOARD_H / 2 - 0.02, 0.035))), seed=0.5, axis=(1, 0, 0))
@@ -135,15 +135,15 @@ def board():
         bottom = pivot + tilt @ Vector((0, 0.03 - BOARD_Y, 0))
         top = pivot + tilt @ Vector((0, post_h + 0.03 - BOARD_Y, 0))
         p = K.plank((post_h, 0.05, 0.05), seed=x * 7, warp=0.001, split_ends=0.002)
-        frame.add(p, along(bottom, top), seed=random.random(), axis=tuple((top - bottom).normalized()))
+        frame.add(p, along(bottom, top), seed=random.random(), axis=(1, 0, 0))
         foot = K.plank((0.34, 0.03, 0.06), seed=x * 3, warp=0.001, split_ends=0.003)
-        frame.add(foot, K.xform((x, 0.015, bottom.z), K.rot_y(math.pi / 2)), seed=random.random(), axis=(0, 0, 1))
+        frame.add(foot, K.xform((x, 0.015, bottom.z), K.rot_y(math.pi / 2)), seed=random.random(), axis=(1, 0, 0))
         for sz in (-1, 1):
             # From near the end of the foot up to the post, 0.2 m above the floor.
             lo = Vector((x, 0.035, bottom.z + sz * 0.15))
             hi = bottom + (top - bottom).normalized() * 0.2 + Vector((0, 0, sz * 0.027))
             brace = K.plank(((hi - lo).length, 0.022, 0.035), seed=x * 5 + sz, warp=0.0)
-            frame.add(brace, along(lo, hi), seed=random.random(), axis=tuple((hi - lo).normalized()))
+            frame.add(brace, along(lo, hi), seed=random.random(), axis=(1, 0, 0))
         for y in (BOARD_H / 2 - 0.0, -BOARD_H / 2 + 0.0):
             at = centre + tilt @ Vector((x, y, ft / 2 + 0.0008))
             head = K.lathe([(0.0, 0.0022), (0.0055, 0.0012), (0.0058, 0.0), (0.0, 0.0)], 12, closed=False)

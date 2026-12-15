@@ -198,6 +198,7 @@ const SCANS := {
 	"rust_coarse_01": [2.2, Color(0.128, 0.043, 0.015)],
 	"wood_planks": [1.5, Color(0.191, 0.099, 0.041)],
 	"rough_wood": [0.5, Color(0.148, 0.124, 0.098)],
+	"white_oak_veneer": [0.5, Color(0.279, 0.192, 0.124)],
 	"sand_02": [2.1, Color(0.119, 0.093, 0.064)],
 	"clay_floor_001": [2.0, Color(0.195, 0.116, 0.047)],
 	"marble_01": [1.5, Color(0.443, 0.337, 0.194)],
@@ -211,6 +212,8 @@ const SCANS := {
 const WOOD_SCANS := {
 	"wood_planks": {tile = 1.5, rough_mean = 0.86, grain_up = false},
 	"rough_wood": {tile = 1.0, rough_mean = 0.51, grain_up = true},
+	# Solid timber without board joints (the workbench): oak, grain up the image.
+	"white_oak_veneer": {tile = 0.5, rough_mean = 0.73, grain_up = true},
 }
 
 
