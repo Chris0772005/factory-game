@@ -44,3 +44,7 @@ drum_furnace.glb, crucible.glb, mold_box.glb: own work of this project, built pr
 tools/blender/drum_furnace.py, crucible.py and mold_box.py (no outside models, textures or scans in them).
 model_bench.glb, quench_trough.glb, sell_crate.glb, order_board.glb: own work of this project, built procedurally by
 tools/blender/model_bench.py, quench_trough.py, sell_crate.py and order_board.py.
+
+sledge_hammer.glb, scrap_bucket.glb, water_bucket.glb, weapon_bench.glb, sealed_crate.glb and pallet.glb
+(stage U19) are own work as well, built in Blender by tools/blender/sledge_hammer.py, buckets.py,
+weapon_bench.py and sealed_crate.py.

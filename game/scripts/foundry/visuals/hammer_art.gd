@@ -1,8 +1,9 @@
 class_name HammerArt
 extends Node3D
-## Look of the sledgehammer: a hickory handle that swells towards the head
-## and ends in a knob, a leather-wrapped grip, a chunky octagonal forged head
-## with polished striking faces and the handle wedge showing through the eye.
+## Look of the sledgehammer (shapes from tools/blender/sledge_hammer.py): a hickory handle under worn
+## yellow lacquer that swells towards the head and ends in a knob, two wraps of tape at the grip, a
+## forged octagonal head with chamfers, polished, slightly mushroomed striking faces and the steel
+## wedge across the handle end in the eye.
 ## Stands on the handle end, head up (its collider is an upright box).
 ## `swing()` plays a two-handed overhead blow in the carrier's frame (Art
 ## Bible 9.3: 0.15 s heave up, 0.06 s strike, 0.25 s rebound): the hands lift
@@ -10,6 +11,7 @@ extends Node3D
 ## settle back. Visual only; the physics body stays where the carrier holds it.
 ## `grip_points()` gives the two hand positions on the handle for hand IK.
 
+const MODEL := "res://assets/models/machinery/sledge_hammer.glb"
 const HEAD_Y := 0.755
 const HEAD_LEN := 0.26
 const HEAD_R := 0.062
@@ -18,6 +20,8 @@ const HEAD_R := 0.062
 const GRIP_LOW := 0.08
 const GRIP_HIGH := 0.23
 const SWING_TIME := 0.46
+## When the head lands (the third swing key).
+const STRIKE_AT := 0.21
 ## Swing keys: [time, pitch (rad, + = head forward), hand lift (m), hand reach (m)].
 const SWING_KEYS := [
 	[0.0, 0.0, 0.0, 0.0],
@@ -33,40 +37,17 @@ var _t := 10.0
 func build() -> void:
 	if not StationKit.visual():
 		return
+	var model := StationModel.parts(MODEL)
+	# Hickory under a yellow lacquer that the hands have worn through (Junkyard Simulator's sledge).
 	var hickory := StationKit.wood("hammer_handle", {base_color = Color("#b98a5c"), grain_color = Color("#80593a"), weathering = 0.05,
-		grain_strength = 0.7})
-	var ys := [0.0, 0.012, 0.03, 0.12, 0.4, 0.62, HEAD_Y - 0.03, HEAD_Y + HEAD_R + 0.004]
-	var rs := [0.0225, 0.0325, 0.03, 0.024, 0.021, 0.024, 0.0275, 0.026]
-	var path := PackedVector3Array()
-	var radii := PackedFloat32Array()
-	for i in ys.size():
-		path.append(Vector3(0, ys[i], 0))
-		radii.append(rs[i])
-	# Oval section: wider front to back.
-	StationKit.add(self, StationKit.tube(path, 0.025, 10, true, radii), hickory, Transform3D(Basis().scaled(Vector3(1.0, 1.0, 1.22)), Vector3.ZERO))
-	var grip := StationKit.leather("hammer_grip", {leather_color = Color("#3e2a20"), stitches = 0.0, pleats = 9.0})
-	var wrap := PackedVector3Array()
-	var wrap_r := PackedFloat32Array()
-	for i in 12:
-		var y := 0.035 + i * 0.022
-		wrap.append(Vector3(0, y, 0))
-		wrap_r.append(0.029 - i * 0.0004 + (0.0014 if i % 2 == 0 else 0.0))
-	StationKit.add(self, StationKit.tube(wrap, 0.029, 10, true, wrap_r), grip, Transform3D(Basis().scaled(Vector3(1.0, 1.0, 1.2)), Vector3.ZERO))
+		grain_strength = 0.7, paint_color = Color("#d9a521"), paint = 0.72})
+	StationModel.add(self, model, "hammer_handle", hickory)
+	var tape := StationKit.metal("hammer_tape", {steel_color = Color("#1d1d1f"), rust = 0.0, dents = 0.0, metallic_steel = 0.0,
+		roughness_steel = 0.82})
+	StationModel.add(self, model, "hammer_tape", tape)
 	var steel := StationKit.metal("sledge", {steel_color = Color("#30343a"), rust = 0.25, dents = 0.6, metallic_steel = 0.75,
 		roughness_steel = 0.4, polish_x = HEAD_LEN * 0.5 - 0.008})
-	var along := Basis(Vector3.BACK, PI * 0.5)
-	var parts := [
-		EnvMesh.piece(EnvMesh.cylinder(HEAD_R, HEAD_R, HEAD_LEN - 0.04, 8), Transform3D(along, Vector3(0, HEAD_Y, 0))),
-		# Forged collar round the eye.
-		EnvMesh.piece(EnvMesh.cylinder(HEAD_R + 0.008, HEAD_R + 0.008, 0.05, 8), Transform3D(along, Vector3(0, HEAD_Y, 0))),
-	]
-	for s: float in [-1.0, 1.0]:
-		var flip := along if s < 0.0 else along * Basis(Vector3.RIGHT, PI)
-		parts.append(EnvMesh.piece(EnvMesh.cylinder(HEAD_R - 0.008, HEAD_R, 0.016, 8), Transform3D(flip, Vector3(s * (HEAD_LEN * 0.5 - 0.028), HEAD_Y, 0))))
-		parts.append(EnvMesh.piece(EnvMesh.cylinder(HEAD_R - 0.014, HEAD_R - 0.008, 0.012, 8), Transform3D(flip, Vector3(s * (HEAD_LEN * 0.5 - 0.006), HEAD_Y, 0))))
-	# Steel wedge across the handle end on top of the head.
-	parts.append(EnvMesh.piece(EnvMesh.box(Vector3(0.008, 0.008, 0.042), 0.001, 1), Transform3D(Basis(), Vector3(0, HEAD_Y + HEAD_R + 0.007, 0))))
-	StationKit.add_merged(self, parts, steel)
+	StationModel.add(self, model, "hammer_head", steel)
 
 
 func swing() -> void:
@@ -102,8 +83,17 @@ func _physics_process(delta: float) -> void:
 	var k := swing_pose(_t)
 	var facing := Basis(Vector3.UP, yaw)
 	var hands := body.global_transform * Hammer.GRIP + Vector3(0, k.y, 0) + facing * Vector3(0, 0, k.z)
-	var b := facing * Basis(Vector3.RIGHT, k.x) * Basis(Vector3.UP, twist)
+	var b := facing * Basis(Vector3.RIGHT, k.x + recoil(_t)) * Basis(Vector3.UP, twist)
 	global_transform = Transform3D(b, hands - b * Hammer.GRIP)
+
+
+## After the blow the handle springs back: a short, quickly dying shake of the head about the hands
+## (radians, added to the pitch), zero before the strike lands.
+static func recoil(t: float) -> float:
+	var since := t - STRIKE_AT
+	if since <= 0.0:
+		return 0.0
+	return -0.07 * exp(-since * 16.0) * sin(since * 75.0)
 
 
 ## Swing pose `t` seconds in: x = pitch, y = hand lift, z = hand reach.

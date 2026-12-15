@@ -5,6 +5,7 @@ extends Item
 ## was shows only in the casting (the alloy), except that gold glints as it
 ## goes in. The contents id lives on the host only.
 
+const MODEL := "res://assets/models/machinery/sealed_crate.glb"
 const SIZE := Vector3(0.42, 0.36, 0.42)
 
 var contents := &"cable"
@@ -30,40 +31,24 @@ static func create_crate(data: Dictionary) -> SealedCrate:
 func _ready() -> void:
 	if not StationKit.visual():
 		return
-	var wood := StationKit.wood("sealed_crate", {base_color = Color("#a8825a"), grain_color = Color("#6d4c32"),
-		weathering = 0.35, variation = 0.18})
-	var iron := StationKit.metal("crate_bands", {steel_color = Color("#3b3937"), rust = 0.7, metallic_steel = 0.5, roughness_steel = 0.6})
-	var boards := []
+	# Shapes from tools/blender/sealed_crate.py: rough laths nailed on corner posts, a steel strap with its
+	# crimped clip, a lead seal on a wire and a freight tag.
+	var model := StationModel.parts(MODEL)
+	StationModel.add(self, model, "crate_boards", StationKit.wood("sealed_crate", {scan = "rough_wood", base_color = Color("#a8825a"),
+		grain_color = Color("#6d4c32"), weathering = 0.35, variation = 0.18}))
+	StationModel.add(self, model, "crate_iron", StationKit.metal("crate_bands", {steel_color = Color("#3b3937"), rust = 0.7,
+		metallic_steel = 0.5, roughness_steel = 0.6}))
+	StationModel.add(self, model, "crate_seal", StationKit.metal("crate_lead", {steel_color = Color("#7a7d80"), rust = 0.0,
+		dents = 0.8, metallic_steel = 0.55, roughness_steel = 0.6}))
+	StationModel.add(self, model, "crate_tag", StationKit.paper(), false, false)
 	var h := SIZE.y
-	# Four side boards per face, a lid of three planks, corner battens.
-	for face in 4:
-		var basis := Basis(Vector3.UP, face * PI * 0.5)
-		for k in 3:
-			var y := 0.06 + k * (h - 0.06) / 3.0 + (h - 0.06) / 6.0
-			boards.append(EnvMesh.piece(EnvMesh.box(Vector3(SIZE.x - 0.02, (h - 0.06) / 3.0 - 0.012, 0.022), 0.004),
-				Transform3D(basis, basis * Vector3(0, y, SIZE.z * 0.5 - 0.011)), float(face * 3 + k) * 0.37, Vector3.RIGHT))
-		boards.append(EnvMesh.piece(EnvMesh.box(Vector3(0.05, h, 0.05), 0.006), Transform3D(basis, basis * Vector3(SIZE.x * 0.5 - 0.025, h * 0.5, SIZE.z * 0.5 - 0.025))))
-	for k in 3:
-		boards.append(EnvMesh.piece(EnvMesh.box(Vector3(SIZE.x, 0.025, SIZE.z / 3.0 - 0.01), 0.004),
-			Transform3D(Basis(), Vector3(0, h - 0.0125, -SIZE.z / 3.0 + k * SIZE.z / 3.0)), 3.1 + k, Vector3.RIGHT))
-	boards.append(EnvMesh.piece(EnvMesh.box(SIZE - Vector3(0.04, 0.3, 0.04), 0.004), Transform3D(Basis(), Vector3(0, 0.03, 0))))
-	StationKit.add_merged(self, boards, wood)
-	var bands := []
-	for y: float in [0.08, h - 0.08]:
-		bands.append(EnvMesh.piece(EnvMesh.box(Vector3(SIZE.x + 0.012, 0.03, SIZE.z + 0.012), 0.004), Transform3D(Basis(), Vector3(0, y, 0))))
-	StationKit.add_merged(self, bands, iron)
-	# Stencilled "?" on two faces and a red wax seal on the lid.
+	var tag_basis := Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, 0.12)
+	StationKit.label(self, "WERTSTOFFHOF\nFracht Nr. %04d" % (absi(hash(String(name))) % 10000),
+		Transform3D(tag_basis, Vector3(SIZE.x * 0.5 + 0.0045, h - 0.07, -SIZE.z * 0.5 + 0.085)), 18, Color(0.12, 0.1, 0.09), 600, 0.0005)
+	# Stencilled "?" on two faces.
 	for face in 2:
 		var basis := Basis(Vector3.UP, face * PI * 0.5)
 		StationKit.label(self, "?", Transform3D(basis, basis * Vector3(0, h * 0.5, SIZE.z * 0.5 + 0.004)), 220, Color(0.15, 0.09, 0.05, 0.85), 900, 0.0012)
-	var wax := StandardMaterial3D.new()
-	wax.albedo_color = Color("#a3262a")
-	wax.roughness = 0.35
-	var seal := MeshInstance3D.new()
-	seal.mesh = EnvMesh.cylinder(0.045, 0.05, 0.015, 12)
-	seal.material_override = wax
-	seal.position = Vector3(0.08, h + 0.005, 0.07)
-	add_child(seal)
 
 
 ## Litres of metal per kind for the furnace (one charge).

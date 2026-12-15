@@ -32,7 +32,7 @@ func _ready() -> void:
 func _stage() -> void:
 	await get_tree().physics_frame
 	if _level == "scrap_hall":
-		world.upgrades.load_save(["foundry_corner"])
+		world.upgrades.load_save(["foundry_corner", "workbench"])
 	await _frames(4)
 	var furnace: Furnace = world.find_children("*", "Furnace", true, false)[0]
 	furnace.heat = 0.9
@@ -74,7 +74,14 @@ func _stage() -> void:
 			["lamp", "ModelBench", Vector3(0.75, 1.5, 0.55), Vector3(0.3, 1.2, -0.15)],
 			["trough", "QuenchTrough", Vector3(-1.2, 1.5, 1.6), Vector3(0, 0.35, 0)],
 			["crate", "SellCrate", Vector3(1.4, 1.5, 1.9), Vector3(0, 0.55, -0.2)],
-			["board", "OrderBoard", Vector3(0.6, 1.6, 2.2), Vector3(0, 1.55, 0)]]:
+			["board", "OrderBoard", Vector3(0.6, 1.6, 2.2), Vector3(0, 1.55, 0)],
+			["workbench", "Workbench", Vector3(0.3, 1.8, 2.7), Vector3(0.1, 1.15, 0)],
+			["pegboard", "Workbench", Vector3(0.1, 1.6, 1.3), Vector3(0.1, 1.5, -0.35)],
+			["anvil", "Workbench", Vector3(2.2, 1.2, 0.9), Vector3(1.53, 0.6, 0.12)],
+			["bucket", "ScrapBucket", Vector3(0.7, 1.1, 0.9), Vector3(0, 0.25, 0)],
+			["water", "WaterBucket", Vector3(0.6, 0.9, 0.8), Vector3(0, 0.2, 0)],
+			["hammer", "Hammer", Vector3(0.7, 1.0, 0.9), Vector3(0, 0.35, 0)],
+			["delivery", "CrateDelivery", Vector3(1.2, 1.4, 1.6), Vector3(0, 0.4, 0)]]:
 		var found := world.find_children("*", spec[1], true, false)
 		if found.is_empty():
 			continue

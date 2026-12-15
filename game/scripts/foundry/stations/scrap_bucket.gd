@@ -7,6 +7,9 @@ extends Item
 ## and keeps the junk for the dealer. Host simulates, peers mirror count and
 ## worth for the hint and the look.
 
+const MODEL := "res://assets/models/machinery/scrap_bucket.glb"
+## How far the bail tips over, put down, until it hangs against the wall (rad; buckets.py).
+const BAIL_REST := 2.15
 const RADIUS := 0.24
 const HEIGHT := 0.36
 const CAPACITY := 12
@@ -23,6 +26,8 @@ var worth := 0
 var hot := 0
 var _fill: MeshInstance3D
 var _pop := 0.0
+var _bail: Node3D
+var _bail_speed := 0.0
 var _hot_mirror: Array[StringName] = []
 
 
@@ -64,7 +69,8 @@ func _ready() -> void:
 	Network.peer_ready.connect(_on_peer_ready)
 	if not StationKit.visual():
 		return
-	shell(self)
+	_bail = shell(self)
+	_bail.rotation.x = BAIL_REST
 	# The load: a rusty mound that rises with every find.
 	_fill = MeshInstance3D.new()
 	var dome := PackedVector2Array()
@@ -77,17 +83,19 @@ func _ready() -> void:
 	_update_look()
 
 
-## The bucket itself under `parent`: galvanised sheet, two rolled hoops and the bail handle.
-static func shell(parent: Node3D) -> void:
-	var steel := MachineArt.galv_mat()
-	var profile := PackedVector2Array([Vector2(0.0, 0.0), Vector2(RADIUS - 0.05, 0.0), Vector2(RADIUS - 0.04, 0.012),
-		Vector2(RADIUS, HEIGHT - 0.02), Vector2(RADIUS + 0.014, HEIGHT), Vector2(RADIUS - 0.008, HEIGHT - 0.004),
-		Vector2(RADIUS - 0.045, 0.024), Vector2(0.0, 0.024)])
-	StationKit.add(parent, StationKit.lathe(profile, 24, 40.0), steel)
-	for y: float in [0.1, 0.25]:
-		var r := lerpf(RADIUS - 0.04, RADIUS, y / HEIGHT) + 0.004
-		StationKit.add(parent, StationKit.tube(StationKit.arc_points(Vector3(0, y, 0), Vector3.RIGHT, Vector3.BACK, r, 0.0, TAU, 28), 0.006, 6, false), steel)
-	StationKit.add(parent, StationKit.tube(StationKit.arc_points(Vector3(0, HEIGHT - 0.02, 0), Vector3.RIGHT, Vector3.UP, RADIUS + 0.012, 0.0, PI, 16), 0.008, 6), steel)
+## The bucket itself under `parent` (shapes from tools/blender/buckets.py): galvanised sheet with two
+## beads, a rolled rim and a folded bottom seam, riveted ears, and the wire bail with its wooden grip on a
+## pivot at the ears. Returns the pivot (turn it about x to tip the bail; BAIL_REST lies it down).
+static func shell(parent: Node3D) -> Node3D:
+	var model := StationModel.parts(MODEL)
+	StationModel.add(parent, model, "bucket_shell", MachineArt.galv_mat())
+	var pivot := Node3D.new()
+	pivot.position = StationModel.pivot(model, "bucket_bail")
+	parent.add_child(pivot)
+	StationModel.add(pivot, model, "bucket_bail", MachineArt.galv_mat(), true)
+	StationModel.add(pivot, model, "bucket_grip", StationKit.wood("bucket_grip", {base_color = Color("#8c6a48"),
+		grain_color = Color("#5c432c"), weathering = 0.3}), true)
+	return pivot
 
 
 func capacity() -> int:
@@ -232,9 +240,28 @@ func _fx() -> void:
 
 
 func _process(delta: float) -> void:
+	_swing_bail(_bail, delta, is_held())
 	if _pop > 0.0 and _fill:
 		_pop = maxf(0.0, _pop - delta * 5.0)
 		_fill.scale.y = 1.0 + sin(_pop * PI) * 0.25
+
+
+## The bail stands up while the bucket is carried and tips over against the wall when it is put down,
+## overshooting a little and settling (a damped spring; visual only).
+func _swing_bail(bail: Node3D, delta: float, up: bool) -> void:
+	if bail == null:
+		return
+	var target := 0.0 if up else BAIL_REST
+	var dt := minf(delta, 0.05)
+	_bail_speed += ((target - bail.rotation.x) * 60.0 - _bail_speed * 7.0) * dt
+	bail.rotation.x += _bail_speed * dt
+	# It comes to rest against the wall: a stop it bounces off, not one it goes through.
+	if bail.rotation.x > BAIL_REST:
+		bail.rotation.x = BAIL_REST
+		_bail_speed = -0.3 * _bail_speed
+	elif bail.rotation.x < -0.3:
+		bail.rotation.x = -0.3
+		_bail_speed = -0.3 * _bail_speed
 
 
 # --- Throwing loose finds in (Player.toss_target) -------------------------------
