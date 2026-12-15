@@ -4,6 +4,7 @@ extends Item
 ## and tip it out (use button): a cooling mold is ready at once, but its
 ## castings may crack (MoldBox.quench). Host simulates, peers mirror `full`.
 
+const MODEL := "res://assets/models/machinery/water_bucket.glb"
 const RADIUS := 0.17
 const HEIGHT := 0.3
 ## Carried by the bail at the hip, a little in front.
@@ -16,6 +17,13 @@ var _water: MeshInstance3D
 var _water_mat: ShaderMaterial
 var _tip := 0.0
 var _pivot: Node3D
+var _bail: Node3D
+var _bail_speed := 0.0
+## The water surface sloshes: tilt (x, z) and its speed, driven by how the bucket is carried.
+var _slosh := Vector2.ZERO
+var _slosh_speed := Vector2.ZERO
+var _last_vel := Vector3.ZERO
+var _prev_pos := Vector3.ZERO
 
 
 static func create_bucket(data: Dictionary) -> WaterBucket:
@@ -42,21 +50,26 @@ func _ready() -> void:
 	add_child(_pivot)
 	if not StationKit.visual():
 		return
+	# Shapes from tools/blender/buckets.py: the scrap bucket's build, smaller, cleaner, with scale inside.
+	var model := StationModel.parts(MODEL)
 	var steel := StationKit.metal("bucket_steel", {steel_color = Color("#a9afb2"), rust = 0.15, dents = 0.4,
 		metallic_steel = 0.7, roughness_steel = 0.35})
-	var profile := PackedVector2Array([Vector2(0.0, 0.0), Vector2(RADIUS - 0.03, 0.0), Vector2(RADIUS - 0.02, 0.01),
-		Vector2(RADIUS, HEIGHT - 0.02), Vector2(RADIUS + 0.012, HEIGHT), Vector2(RADIUS - 0.006, HEIGHT - 0.004),
-		Vector2(RADIUS - 0.02, 0.02), Vector2(0.0, 0.02)])
-	StationKit.add(_pivot, StationKit.lathe(profile, 22, 40.0), steel)
-	# Bail handle over the top and its two lugs.
-	var bail := StationKit.arc_points(Vector3(0, HEIGHT - 0.02, 0), Vector3.RIGHT, Vector3.UP, RADIUS + 0.01, 0.0, PI, 14)
-	StationKit.add(_pivot, StationKit.tube(bail, 0.007, 6), steel)
+	StationModel.add(_pivot, model, "bucket_shell", steel)
+	StationModel.add(_pivot, model, "bucket_lime", StationKit.clay("bucket_lime", {body_color = Color("#cfc8b6"), glaze = 0.0,
+		cracks = 0.2, soot = 0.0, roughness_base = 0.85, drip_amount = 0.0}), false, false)
+	_bail = Node3D.new()
+	_bail.position = StationModel.pivot(model, "bucket_bail")
+	_bail.rotation.x = ScrapBucket.BAIL_REST
+	_pivot.add_child(_bail)
+	StationModel.add(_bail, model, "bucket_bail", steel, true)
+	StationModel.add(_bail, model, "bucket_grip", StationKit.wood("bucket_grip", {base_color = Color("#8c6a48"),
+		grain_color = Color("#5c432c"), weathering = 0.3}), true)
 	_water = MeshInstance3D.new()
 	var disc := CylinderMesh.new()
 	disc.top_radius = RADIUS - 0.012
 	disc.bottom_radius = RADIUS - 0.012
 	disc.height = 0.01
-	disc.radial_segments = 20
+	disc.radial_segments = 28
 	_water.mesh = disc
 	_water_mat = ShaderMaterial.new()
 	_water_mat.shader = load("res://shaders/fx_water.gdshader")
@@ -163,6 +176,10 @@ func _fx(kind: StringName, pos: Vector3) -> void:
 		&"tip":
 			_tip = 1.0
 			Sfx.play(&"water_splash", pos, -2.0)
+			if StationKit.visual():
+				# Over the front rim as the bucket tips (it tips about x, rim forward).
+				var fwd := global_transform.basis.z
+				FoundryFX.water_spill(get_parent(), global_position + Vector3(0, HEIGHT * 0.9, 0) + fwd * RADIUS, fwd + Vector3.UP * 0.2)
 		&"splash":
 			FoundryFX.steam_puff(get_parent(), pos, 0.4)
 			Sfx.play(&"water_splash", pos, -4.0)
@@ -173,3 +190,30 @@ func _physics_process(delta: float) -> void:
 	_tip = move_toward(_tip, 0.0, delta * 2.2)
 	if _pivot:
 		_pivot.rotation.x = sin(_tip * PI) * 1.1
+	_carry_motion(delta)
+
+
+## Visual only: the bail stands while carried and tips over against the wall when put down; the water
+## lags behind when the bucket speeds up, turns or stops, and settles (a damped spring per axis, in the
+## bucket's own frame, a few degrees at most).
+func _carry_motion(delta: float) -> void:
+	if _bail:
+		var target := 0.0 if is_held() else ScrapBucket.BAIL_REST
+		_bail_speed += ((target - _bail.rotation.x) * 60.0 - _bail_speed * 7.0) * delta
+		_bail.rotation.x = clampf(_bail.rotation.x + _bail_speed * delta, -0.3, ScrapBucket.BAIL_REST + 0.05)
+	if _water == null or not full:
+		_slosh = Vector2.ZERO
+		_slosh_speed = Vector2.ZERO
+		return
+	var vel := linear_velocity
+	if is_held():
+		# A carried body is moved by its carrier; read its motion from the position instead.
+		vel = (global_position - _prev_pos) / maxf(delta, 1e-4)
+	_prev_pos = global_position
+	var acc := global_transform.basis.inverse() * ((vel - _last_vel) / maxf(delta, 1e-4))
+	_last_vel = vel
+	var push := Vector2(acc.z, -acc.x) * 0.012
+	_slosh_speed += (push - _slosh * 90.0 - _slosh_speed * 4.0) * delta * 10.0
+	_slosh += _slosh_speed * delta
+	_slosh = _slosh.limit_length(0.12)
+	_water.rotation = Vector3(_slosh.x, 0.0, _slosh.y)

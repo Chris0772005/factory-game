@@ -7,6 +7,9 @@ extends Node3D
 
 const GROUP := &"workbenches"
 const SIZE := Vector3(2.4, 0.95, 0.8)
+const MODEL := "res://assets/models/machinery/weapon_bench.glb"
+## Where the stump of the anvil stands, right of the bench (weapon_bench.py: STUMP).
+const STUMP := Vector3(1.53, 0.0, 0.12)
 const USE_RANGE := 3.0
 
 
@@ -19,6 +22,7 @@ func _ready() -> void:
 	add_to_group(GROUP)
 	add_to_group(&"interactable")
 	StationKit.box_collider(self, SIZE, Transform3D(Basis(), Vector3(0, SIZE.y * 0.5, 0)))
+	StationKit.box_collider(self, Vector3(0.36, 0.72, 0.36), Transform3D(Basis(), STUMP + Vector3(0, 0.36, 0)))
 	_build_art()
 
 
@@ -104,36 +108,38 @@ func _fx() -> void:
 	FoundryFX.sparks(get_parent(), interact_point() + Vector3(0, 0.1, 0), 10)
 
 
-## Faces +Z: heavy timber bench, a vise, a pegboard with outlines behind it.
+## Faces +Z (shapes from tools/blender/weapon_bench.py): a heavy bench of thick planks with wedged through
+## tenons, a pegboard with the tools on hooks and their outlines painted on, a cast vise at the left and a
+## small anvil on a stump to the right.
 func _build_art() -> void:
 	if not StationKit.visual():
 		return
-	var wood := StationKit.wood("workbench", {base_color = Color("#6b5038"), weathering = 0.5})
+	var model := StationModel.parts(MODEL)
+	# (An old, cracked beam scan: no board joints drawn across the thick planks.)
+	StationModel.add(self, model, "wb_timber", StationKit.wood("workbench", {scan = "rough_wood", base_color = Color("#6b5038"),
+		grain_color = Color("#3f2c1c"), weathering = 0.45}))
+	StationModel.add(self, model, "wb_board", StationKit.wood("pegboard", {scan = "white_oak_veneer", base_color = Color("#7d5f43"),
+		grain_color = Color("#5d4530"), weathering = 0.1, grain_strength = 0.15}))
+	var hole := StandardMaterial3D.new()
+	hole.albedo_color = Color("#17120e")
+	hole.roughness = 1.0
+	hole.cull_mode = BaseMaterial3D.CULL_DISABLED
+	StationModel.add(self, model, "wb_holes", hole, false, false)
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Color("#e6dcc0")
+	paint.roughness = 0.85
+	StationModel.add(self, model, "wb_paint", paint, false, false)
 	var steel := StationKit.metal("workbench_steel", {steel_color = Color("#4a4f54"), rust = 0.3, metallic_steel = 0.7, roughness_steel = 0.45})
-	var timber := []
-	timber.append(EnvMesh.piece(EnvMesh.box(Vector3(SIZE.x, 0.09, SIZE.z), 0.01), Transform3D(Basis(), Vector3(0, SIZE.y - 0.045, 0))))
-	timber.append(EnvMesh.piece(EnvMesh.box(Vector3(SIZE.x - 0.2, 0.04, SIZE.z - 0.15)), Transform3D(Basis(), Vector3(0, 0.25, 0))))
-	for x: float in [-1.0, 1.0]:
-		for z: float in [-1.0, 1.0]:
-			timber.append(EnvMesh.piece(EnvMesh.box(Vector3(0.1, SIZE.y - 0.09, 0.1)), Transform3D(Basis(), Vector3(x * (SIZE.x * 0.5 - 0.1), (SIZE.y - 0.09) * 0.5, z * (SIZE.z * 0.5 - 0.1)))))
-	timber.append(EnvMesh.piece(EnvMesh.box(Vector3(SIZE.x, 1.1, 0.04)), Transform3D(Basis(), Vector3(0, SIZE.y + 0.6, -SIZE.z * 0.5 + 0.02))))
-	StationKit.add_merged(self, timber, wood)
-	var iron := []
-	# Vise.
-	iron.append(EnvMesh.piece(EnvMesh.box(Vector3(0.22, 0.12, 0.3), 0.02), Transform3D(Basis(), Vector3(-0.8, SIZE.y + 0.06, 0.18))))
-	for z: float in [0.08, 0.3]:
-		iron.append(EnvMesh.piece(EnvMesh.box(Vector3(0.24, 0.16, 0.05), 0.01), Transform3D(Basis(), Vector3(-0.8, SIZE.y + 0.2, z))))
-	iron.append(EnvMesh.piece(EnvMesh.cylinder(0.015, 0.015, 0.34, 8), Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(-0.8, SIZE.y + 0.1, 0.42))))
-	# Tools on the board: hammer, saw blade, files.
-	iron.append(EnvMesh.piece(EnvMesh.box(Vector3(0.05, 0.4, 0.03)), Transform3D(Basis(Vector3.BACK, 0.2), Vector3(0.2, SIZE.y + 0.7, -SIZE.z * 0.5 + 0.06))))
-	iron.append(EnvMesh.piece(EnvMesh.box(Vector3(0.2, 0.09, 0.07)), Transform3D(Basis(Vector3.BACK, 0.2), Vector3(0.16, SIZE.y + 0.9, -SIZE.z * 0.5 + 0.07))))
-	iron.append(EnvMesh.piece(EnvMesh.box(Vector3(0.6, 0.12, 0.01)), Transform3D(Basis(Vector3.BACK, -0.1), Vector3(0.75, SIZE.y + 0.75, -SIZE.z * 0.5 + 0.05))))
-	for i in 3:
-		iron.append(EnvMesh.piece(EnvMesh.box(Vector3(0.03, 0.34, 0.012)), Transform3D(Basis(), Vector3(-0.45 + i * 0.1, SIZE.y + 0.72, -SIZE.z * 0.5 + 0.05))))
-	# What lies on the bench.
-	iron.append(EnvMesh.piece(EnvMesh.cylinder(0.025, 0.025, 0.5, 10), Transform3D(Basis(Vector3.BACK, PI * 0.5) * Basis(Vector3.RIGHT, 0.3), Vector3(0.5, SIZE.y + 0.03, 0.1))))
-	iron.append(EnvMesh.piece(EnvMesh.box(Vector3(0.32, 0.012, 0.2)), Transform3D(Basis(Vector3.UP, 0.4), Vector3(0.0, SIZE.y + 0.01, 0.12))))
-	StationKit.add_merged(self, iron, steel)
+	StationModel.add(self, model, "wb_steel", steel)
+	StationModel.add(self, model, "wb_vise_steel", steel)
+	StationModel.add(self, model, "wb_handles", StationKit.wood("tool_handles", {scan = "white_oak_veneer", base_color = Color("#a87b4f"),
+		grain_color = Color("#6e4c2e"), weathering = 0.05}))
+	StationModel.add(self, model, "wb_vise", StationKit.metal("workbench_vise", {steel_color = Color("#3a3d40"), paint = 0.92,
+		paint_color = Color("#2f5d62"), rust = 0.25, dents = 0.4, metallic_steel = 0.6, roughness_steel = 0.5}))
+	StationModel.add(self, model, "wb_anvil", StationKit.metal("workbench_anvil", {steel_color = Color("#2b2d30"), rust = 0.3,
+		dents = 0.5, metallic_steel = 0.75, roughness_steel = 0.42}))
+	StationModel.add(self, model, "wb_stump", StationKit.wood("anvil_stump", {scan = "rough_wood", base_color = Color("#7a5a3c"),
+		grain_color = Color("#4a3522"), weathering = 0.35}))
 	var lamp := OmniLight3D.new()
 	lamp.light_color = Color("#ffd9a0")
 	lamp.light_energy = 1.4

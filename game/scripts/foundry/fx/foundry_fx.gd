@@ -64,6 +64,32 @@ static func sparks(parent: Node, pos: Vector3, amount := 30) -> FxBurst:
 	return _spawn(parent, fx, pos)
 
 
+## Water running over a tipped bucket's rim: a sheet of drops that leaves along `dir` (global) and falls,
+## breaking up on the floor. Pale and see-through; the splash at the bottom is the caller's.
+static func water_spill(parent: Node, pos: Vector3, dir: Vector3) -> FxBurst:
+	var fx := FxBurst.new()
+	var m := ParticleProcessMaterial.new()
+	m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	m.emission_box_extents = Vector3(0.06, 0.01, 0.06)
+	m.direction = dir.normalized() if dir.length() > 0.01 else Vector3.FORWARD
+	m.spread = 14.0
+	m.initial_velocity_min = 0.9
+	m.initial_velocity_max = 1.8
+	m.gravity = Vector3(0, -9.8, 0)
+	m.scale_min = 0.5
+	m.scale_max = 1.2
+	m.scale_curve = _curve(&"spill_scale", [Vector2(0, 0.6), Vector2(0.4, 1.0), Vector2(1, 1.6)])
+	m.color = Color(0.82, 0.9, 0.96, 0.55)
+	m.alpha_curve = _curve(&"spill_alpha", [Vector2(0, 0), Vector2(0.08, 1), Vector2(0.7, 0.8), Vector2(1, 0)])
+	m.collision_mode = ParticleProcessMaterial.COLLISION_HIDE_ON_CONTACT
+	m.lifetime_randomness = 0.3
+	var p := _emitter(fx, 90, 0.75, m, _puff_mesh(0.07))
+	p.explosiveness = 0.15
+	p.collision_base_size = 0.02
+	_add_ground_collision(fx, 1.5)
+	return _spawn(parent, fx, pos)
+
+
 ## Small sandy dust puff for footsteps, drops and hammer blows.
 static func dust(parent: Node, pos: Vector3) -> FxBurst:
 	var fx := FxBurst.new()

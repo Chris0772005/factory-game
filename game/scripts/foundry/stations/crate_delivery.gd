@@ -3,7 +3,14 @@ extends Node3D
 ## Pallet of sealed scrapyard crates. Using it buys one (FoundryRules.CRATE_PRICE)
 ## and hands it to the worker; the contents are rolled on the host.
 
+const PALLET := "res://assets/models/machinery/pallet.glb"
+## The crate on top of the stack, which jumps a little when one is bought.
+const JUMP_TIME := 0.45
+
 var _art: Node3D
+var _top: Node3D
+var _top_rest := Transform3D.IDENTITY
+var _jump := 10.0
 
 
 func _ready() -> void:
@@ -12,7 +19,13 @@ func _ready() -> void:
 	StationKit.box_collider(self, Vector3(1.2, 0.9, 1.2), Transform3D(Basis(), Vector3(0, 0.45, 0)))
 	if not StationKit.visual():
 		return
-	StationKit.pallet(self, 1.14)
+	# Pallet from tools/blender/sealed_crate.py (pallet.glb), the layout StationKit.pallet has, warped
+	# boards and nail heads.
+	var model := StationModel.parts(PALLET)
+	StationModel.add(self, model, "pallet_wood", StationKit.wood("pallet", {scan = "rough_wood", base_color = Color("#b3966e"),
+		grain_color = Color("#75593a"), weathering = 0.4, variation = 0.18}))
+	StationModel.add(self, model, "pallet_nails", StationKit.metal("pallet_nails", {steel_color = Color("#4a4744"), rust = 0.6,
+		metallic_steel = 0.5, roughness_steel = 0.6}))
 	# Display stack: three crates on the pallet, one more on top, slightly askew.
 	var spots := [Vector3(-0.27, 0.3, -0.25), Vector3(0.25, 0.3, -0.22), Vector3(-0.22, 0.3, 0.27), Vector3(-0.05, 0.66, -0.05)]
 	for i in spots.size():
@@ -23,6 +36,9 @@ func _ready() -> void:
 		add_child(crate)
 		crate.collision_layer = 0
 		crate.collision_mask = 0
+		if i == spots.size() - 1:
+			_top = crate
+			_top_rest = crate.transform
 	StationKit.label(self, "WERTSTOFFHOF-KISTEN",
 		Transform3D(Basis(), Vector3(0, 0.2, 0.62)), 64, Color("#f0e2c4"), 800, 0.0012)
 
@@ -50,3 +66,28 @@ func interact(player: Node) -> void:
 	if crate is Item:
 		p.grab(crate)
 	Sfx.play(&"pickup", interact_point(), -4.0)
+	_jump_all()
+
+
+func _jump_all() -> void:
+	_jump = 0.0
+	if Network.is_online() and multiplayer.is_server():
+		_jump_remote.rpc()
+
+
+@rpc("authority", "call_remote", "unreliable")
+func _jump_remote() -> void:
+	_jump = 0.0
+
+
+## Visual only: the top crate hops up a hand's breadth, tilts and lands with a small bounce.
+func _process(delta: float) -> void:
+	if _top == null or _jump > JUMP_TIME:
+		return
+	_jump += delta
+	var t := clampf(_jump / JUMP_TIME, 0.0, 1.0)
+	var lift := 0.09 * sin(t * PI) * (1.0 - t) + 0.012 * absf(sin(t * PI * 3.0)) * t * (1.0 - t) * 4.0
+	var tilt := 0.12 * sin(t * PI * 2.0) * (1.0 - t)
+	_top.transform = _top_rest * Transform3D(Basis(Vector3.RIGHT, tilt), Vector3(0, lift, 0))
+	if t >= 1.0:
+		_top.transform = _top_rest
