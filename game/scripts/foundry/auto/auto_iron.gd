@@ -153,6 +153,7 @@ func _animate(delta: float) -> void:
 		if _belt.visible and enabled and _belt_mat:
 			_belt_offset += delta * 0.6
 			_belt_mat.set_shader_parameter(&"offset", _belt_offset)
+			MachineArt.spin_belt(_belt, _belt_offset)
 	if _channel:
 		_channel.visible = has(&"auto_tap")
 		_glow.emission_energy_multiplier = move_toward(_glow.emission_energy_multiplier, 3.2 if flowing else 0.0, delta * 4.0)

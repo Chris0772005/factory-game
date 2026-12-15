@@ -12,6 +12,7 @@ extends Node
 var world: GameWorld
 var _shots: PackedStringArray = ["furnace"]
 var _out := "."
+var _extra: Array = []
 var _level := "scrap_hall"
 
 
@@ -22,6 +23,8 @@ func _ready() -> void:
 			_shots = arg.trim_prefix("--shots=").split(",")
 		elif arg.begins_with("--out="):
 			_out = arg.trim_prefix("--out=")
+		elif arg.begins_with("--upgrades="):
+			_extra = Array(arg.trim_prefix("--upgrades=").split(","))
 		elif arg.begins_with("--level="):
 			_level = arg.trim_prefix("--level=")
 	world = load("res://scenes/%s.tscn" % _level).instantiate()
@@ -32,7 +35,7 @@ func _ready() -> void:
 func _stage() -> void:
 	await get_tree().physics_frame
 	if _level == "scrap_hall":
-		world.upgrades.load_save(["foundry_corner", "workbench"])
+		world.upgrades.load_save(["foundry_corner", "workbench"] + _extra)
 	await _frames(4)
 	var furnace: Furnace = world.find_children("*", "Furnace", true, false)[0]
 	furnace.heat = 0.9
@@ -87,6 +90,19 @@ func _stage() -> void:
 			continue
 		var node := found[0] as Node3D
 		views[spec[0]] = [node.global_transform * (spec[2] as Vector3), node.global_transform * (spec[3] as Vector3)]
+	# Automation (stage with --upgrades=conveyor,robot_arm,auto_bellows).
+	for line: ScrapLine in get_tree().get_nodes_in_group(&"scrap_lines"):
+		var mid := line._start + (line.furnace.global_position - line._start) * 0.5
+		views["line"] = [mid + line._dir.cross(Vector3.UP) * -2.6 + Vector3(0, 1.6, 0), mid]
+		views["hopper"] = [line._start + Vector3(-line._dir.x, 0, -line._dir.z) * 1.4 + Vector3(0.4, 1.1, 0.9), line._start]
+		var head := line._start + line._belt.global_basis.x * line.length
+		var side := line._belt.global_basis.z
+		views["head"] = [head + side * 1.1 - line._belt.global_basis.x * 0.6 + Vector3(0, 0.35, 0), head + Vector3(0, -0.05, 0)]
+		views["tail"] = [line._start - side * 1.1 + line._belt.global_basis.x * 0.9 + Vector3(0, 0.3, 0), line._start + line._belt.global_basis.x * 0.2 - side * 0.3 + Vector3(0, -0.1, 0)]
+		views["arm"] = [line._arm_base + Vector3(1.6, 1.8, 1.9), line._arm_base + Vector3(0, 0.9, 0)]
+	for auto: Node3D in world.find_children("*", "AutoFoundry", true, false):
+		if auto._blower != null:
+			views["blower"] = [auto._blower.global_transform * Vector3(-1.0, 0.75, 0.55), auto._blower.global_transform * Vector3(0, 0.38, 0)]
 	await _frames(110)
 	for name in _shots:
 		var v: Array = views.get(name, views["furnace"])

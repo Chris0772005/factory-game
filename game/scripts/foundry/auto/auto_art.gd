@@ -2,6 +2,8 @@ class_name AutoArt
 ## Art for the AutoFoundry machines (blower, mold unit, overhead rail, ladle
 ## trolley), built from the MachineArt helpers. Pure presentation.
 
+const BLOWER := "res://assets/models/machinery/blower.glb"
+
 
 static func _lamp(color: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -26,38 +28,27 @@ static func blower(parent: Node3D, at: Vector3, furnace_at: Vector3) -> void:
 	parent.add_child(node)
 	node.global_transform = Transform3D(Basis.looking_at(Vector3(furnace_at.x - at.x, 0, furnace_at.z - at.z), Vector3.UP), at)
 	var reach := Vector2(furnace_at.x - at.x, furnace_at.z - at.z).length() - Furnace.MOUTH_RADIUS - 0.08
-	var blue := MachineArt.blue_mat()
-	var skid := [EnvMesh.piece(EnvMesh.box(Vector3(0.52, 0.05, 0.46), 0.015, 2), Transform3D(Basis(), Vector3(0, 0.07, 0)))]
-	for x: float in [-0.2, 0.2]:
-		for z: float in [-0.17, 0.17]:
-			skid.append(MachineArt.turned(MachineArt.foot_pad(), Vector3.UP, Vector3(x, 0, z), 12))
-	skid.append(EnvMesh.piece(EnvMesh.box(Vector3(0.12, 0.2, 0.2), 0.02, 2), Transform3D(Basis(), Vector3(0.0, 0.2, 0.02))))
-	StationKit.add_merged(node, skid, MachineArt.graphite_mat())
-	# Volute: a fat drum with an outlet neck towards the furnace.
-	var shell := [MachineArt.turned(PackedVector2Array([Vector2(0, 0), Vector2(0.19, 0), Vector2(0.215, 0.025), Vector2(0.215, 0.135), Vector2(0.19, 0.16), Vector2(0.09, 0.16),
-		Vector2(0.09, 0.135), Vector2(0, 0.135)]), Vector3.LEFT, Vector3(0.08, 0.36, 0.0), 32)]
-	shell.append(EnvMesh.piece(MachineArt.loft([[-0.28, 0.13, 0.13, 0.0, 0.47, 2.2], [-0.2, 0.14, 0.15, 0.0, 0.48, 2.6], [-0.05, 0.15, 0.17, 0.0, 0.47, 3.0], [0.02, 0.15, 0.12, 0.0, 0.45, 3.0]], 20), Transform3D()))
-	StationKit.add_merged(node, shell, blue)
-	var dark := [MachineArt.turned(MachineArt.motor(0.085, 0.26), Vector3.RIGHT, Vector3(0.08, 0.36, 0.0), 28)]
-	dark.append(EnvMesh.piece(EnvMesh.box(Vector3(0.09, 0.05, 0.08), 0.012, 2), Transform3D(Basis(), Vector3(0.22, 0.47, 0.0))))
-	StationKit.add_merged(node, dark, MachineArt.black_mat())
-	var hw := MachineArt.bolt_circle(Vector3.LEFT, Vector3(-0.08, 0.36, 0), 0.165, 10, 0.009)
-	hw.append(MachineArt.turned(MachineArt.drum(0.094, 0.012, 0.003), Vector3.LEFT, Vector3(-0.08, 0.36, 0), 24))
-	StationKit.add_merged(node, hw, MachineArt.steel_mat())
+	# Radial fan from Blender (tools/blender/blower.py): spiral housing, finned motor, skid.
+	var model := StationModel.parts(BLOWER)
+	StationModel.add(node, model, "blower_skid", MachineArt.graphite_mat())
+	StationModel.add(node, model, "blower_housing", MachineArt.blue_mat())
+	StationModel.add(node, model, "blower_housing_parts", MachineArt.blue_mat())
+	StationModel.add(node, model, "blower_motor", MachineArt.black_mat())
+	StationModel.add(node, model, "blower_steel", MachineArt.steel_mat())
 	var rubber := StandardMaterial3D.new()
 	rubber.albedo_color = Color("#1a1a1d")
 	rubber.roughness = 0.7
-	StationKit.add(node, MachineArt.hose(PackedVector3Array([Vector3(0, 0.47, -0.27), Vector3(0, 0.46, -0.36), Vector3(0, 0.36, -0.36 - (reach - 0.36) * 0.5), Vector3(0, 0.24, -reach + 0.06), Vector3(0, 0.22, -reach)]), 0.048, 14), rubber)
-	# Intake fan behind a guard ring: spins about the drum axis.
+	# Hose from the outlet flange down to the tuyere.
+	var out_y := 0.535
+	StationKit.add(node, MachineArt.hose(PackedVector3Array([Vector3(0, out_y, -0.31), Vector3(0, out_y, -0.4), Vector3(0, out_y - 0.08, -0.4 - (reach - 0.4) * 0.5),
+		Vector3(0, 0.24, -reach + 0.06), Vector3(0, 0.22, -reach)]), 0.048, 14), rubber)
+	# The wheel behind the inlet guard turns about the fan axis (the node's local +Y points to -X).
 	var fan := Node3D.new()
 	fan.name = "Fan"
-	fan.transform = Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(-0.07, 0.36, 0))
+	fan.transform = Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0, 0.36, 0))
 	node.add_child(fan)
-	var blades := [MachineArt.turned(MachineArt.drum(0.03, 0.03, 0.004), Vector3.UP, Vector3(0, -0.01, 0), 12)]
-	for k in 6:
-		blades.append(EnvMesh.piece(EnvMesh.box(Vector3(0.028, 0.004, 0.075), 0.001), Transform3D(Basis(Vector3.UP, TAU * k / 6.0) * Basis(Vector3.BACK, 0.5), Basis(Vector3.UP, TAU * k / 6.0) * Vector3(0, 0, 0.05))))
-	StationKit.add_merged(fan, blades, MachineArt.steel_mat())
-	StationKit.label(node, "GEBLÄSE", Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0.345, 0.36, 0.0)), 20, Color("#f0e2c4"), 800, 0.001)
+	StationModel.add(fan, model, "blower_impeller", MachineArt.steel_mat(), true)
+	StationKit.label(node, "GEBLÄSE", Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-0.0815, 0.535, -0.19)), 16, Color("#f0e2c4"), 800, 0.001)
 
 
 ## Control and shaker unit at a mold's corner. Returns [node, ram lamp
