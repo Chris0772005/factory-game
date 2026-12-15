@@ -252,8 +252,16 @@ func _swing_bail(bail: Node3D, delta: float, up: bool) -> void:
 	if bail == null:
 		return
 	var target := 0.0 if up else BAIL_REST
-	_bail_speed += ((target - bail.rotation.x) * 60.0 - _bail_speed * 7.0) * minf(delta, 0.05)
-	bail.rotation.x = clampf(bail.rotation.x + _bail_speed * minf(delta, 0.05), -0.3, BAIL_REST + 0.05)
+	var dt := minf(delta, 0.05)
+	_bail_speed += ((target - bail.rotation.x) * 60.0 - _bail_speed * 7.0) * dt
+	bail.rotation.x += _bail_speed * dt
+	# It comes to rest against the wall: a stop it bounces off, not one it goes through.
+	if bail.rotation.x > BAIL_REST:
+		bail.rotation.x = BAIL_REST
+		_bail_speed = -0.3 * _bail_speed
+	elif bail.rotation.x < -0.3:
+		bail.rotation.x = -0.3
+		_bail_speed = -0.3 * _bail_speed
 
 
 # --- Throwing loose finds in (Player.toss_target) -------------------------------

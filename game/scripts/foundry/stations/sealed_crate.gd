@@ -44,7 +44,7 @@ func _ready() -> void:
 	var h := SIZE.y
 	var tag_basis := Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, 0.12)
 	StationKit.label(self, "WERTSTOFFHOF\nFracht Nr. %04d" % (absi(hash(String(name))) % 10000),
-		Transform3D(tag_basis, Vector3(SIZE.x * 0.5 + 0.0022, h - 0.07, -SIZE.z * 0.5 + 0.085)), 22, Color(0.12, 0.1, 0.09), 600, 0.0011)
+		Transform3D(tag_basis, Vector3(SIZE.x * 0.5 + 0.0045, h - 0.07, -SIZE.z * 0.5 + 0.085)), 18, Color(0.12, 0.1, 0.09), 600, 0.0005)
 	# Stencilled "?" on two faces.
 	for face in 2:
 		var basis := Basis(Vector3.UP, face * PI * 0.5)

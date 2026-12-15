@@ -22,12 +22,15 @@ func _ready() -> void:
 	# Pallet from tools/blender/sealed_crate.py (pallet.glb), the layout StationKit.pallet has, warped
 	# boards and nail heads.
 	var model := StationModel.parts(PALLET)
-	StationModel.add(self, model, "pallet_wood", StationKit.wood("pallet", {scan = "rough_wood", base_color = Color("#b3966e"),
+	StationModel.add(self, model, "pallet_wood", StationKit.wood("pallet_model", {scan = "rough_wood", base_color = Color("#b3966e"),
 		grain_color = Color("#75593a"), weathering = 0.4, variation = 0.18}))
 	StationModel.add(self, model, "pallet_nails", StationKit.metal("pallet_nails", {steel_color = Color("#4a4744"), rust = 0.6,
 		metallic_steel = 0.5, roughness_steel = 0.6}))
 	# Display stack: three crates on the pallet, one more on top, slightly askew.
-	var spots := [Vector3(-0.27, 0.3, -0.25), Vector3(0.25, 0.3, -0.22), Vector3(-0.22, 0.3, 0.27), Vector3(-0.05, 0.66, -0.05)]
+	# (On the deck, 0.144 high; the crate's origin is its floor. They used to hover 16 cm above it.)
+	var deck := 0.144
+	var spots := [Vector3(-0.27, deck, -0.25), Vector3(0.25, deck, -0.22), Vector3(-0.22, deck, 0.27),
+		Vector3(-0.05, deck + SealedCrate.SIZE.y, -0.05)]
 	for i in spots.size():
 		var crate := SealedCrate.new()
 		crate.freeze = true
@@ -39,8 +42,9 @@ func _ready() -> void:
 		if i == spots.size() - 1:
 			_top = crate
 			_top_rest = crate.transform
+	# Painted on the front deck board, flat (it stood in the air in front of the pallet).
 	StationKit.label(self, "WERTSTOFFHOF-KISTEN",
-		Transform3D(Basis(), Vector3(0, 0.2, 0.62)), 64, Color("#f0e2c4"), 800, 0.0012)
+		Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0.12, deck + 0.004, 0.53)), 40, Color("#f0e2c4"), 800, 0.0012)
 
 
 func interact_point() -> Vector3:

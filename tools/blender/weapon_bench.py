@@ -183,21 +183,21 @@ def hang_tools(t):
     t.hook(-0.78 + HOLE * 2, 1.38)
     hx += HOLE
     t.shape([(-0.012, -0.3), (0.012, -0.3), (0.014, -0.05), (0.01, 0.0), (-0.01, 0.0), (-0.014, -0.05)], 0.022,
-        (hx, hy + 0.02), 0.0, t.wood, axis=(0, 1, 0), proud=0.03)
+        (hx, hy - 0.004), 0.0, t.wood, axis=(0, 1, 0), proud=0.03)
     t.shape([(-0.06, 0.0), (0.045, 0.0), (0.06, 0.008), (0.06, 0.03), (0.045, 0.038), (-0.04, 0.038), (-0.075, 0.03),
-        (-0.085, 0.019), (-0.075, 0.008)], 0.03, (hx, hy + 0.02), 0.0, t.steel, proud=0.026)
+        (-0.085, 0.019), (-0.075, 0.008)], 0.03, (hx, hy - 0.004), 0.0, t.steel, proud=0.026)
     # Hand saw: blade tapering to the tip, its wooden handle with the hand hole.
     sx, sy = t.hook(-0.3, 1.66, reach=0.03)
     blade = [(-0.03, 0.0), (0.42, 0.04), (0.42, 0.075), (-0.03, 0.12)]
-    t.shape(blade, 0.0012, (sx - 0.1, sy - 0.13), -0.05, t.steel, proud=0.012)
+    t.shape(blade, 0.0012, (sx - 0.1, sy - 0.111), -0.05, t.steel, proud=0.012)
     t.shape([(0.0, 0.0), (0.1, -0.01), (0.12, 0.05), (0.1, 0.13), (0.0, 0.13), (-0.02, 0.06)], 0.022,
-        (sx - 0.23, sy - 0.135), -0.05, t.wood, proud=0.002)
+        (sx - 0.23, sy - 0.116), -0.05, t.wood, proud=0.002)
     # Two files with wooden handles, side by side, tips down.
     for i, (fx, ln) in enumerate(((0.12, 0.26), (0.2, 0.22))):
         x, y = t.hook(fx, 1.62, reach=0.03)
         t.shape([(-0.009, -ln), (0.009, -ln), (0.011, -0.04), (0.004, -0.02), (-0.004, -0.02), (-0.011, -0.04)], 0.005,
-            (x, y - 0.02), 0.0, t.steel, proud=0.012)
-        t.shape(rect(0.024, 0.1), 0.022, (x, y - 0.02 - ln - 0.05), 0.0, t.wood, axis=(0, 1, 0), proud=0.004)
+            (x, y + 0.012), 0.0, t.steel, proud=0.012)
+        t.shape(rect(0.024, 0.1), 0.022, (x, y + 0.012 - ln - 0.05), 0.0, t.wood, axis=(0, 1, 0), proud=0.004)
     # Pliers (two crossing arms), and an open spanner.
     px, py = t.hook(0.45, 1.52)
     for side in (-1, 1):
@@ -212,6 +212,20 @@ def hang_tools(t):
     for side in (-1, 1):
         t.shape([(-0.007, -0.55), (0.007, -0.55), (0.007, -0.05), (0.012, 0.0), (0.004, 0.05), (-0.004, 0.05), (-0.008, -0.05)],
             0.01, (gx, gy - 0.01), side * 0.04, t.steel, proud=0.016 + (side + 1) * 0.005)
+
+
+def more_tools(t):
+    # Three screwdrivers side by side, tips down, and a hacksaw lying across the lower half of the board.
+    for i, ln in enumerate((0.13, 0.1, 0.08)):
+        x, y = t.hook(-0.55 + i * HOLE * 2, 1.3, reach=0.025)
+        t.shape(rect(0.026, 0.09), 0.026, (x, y - 0.05), 0.0, t.wood, axis=(0, 1, 0), proud=0.006)
+        t.shape([(-0.0035, -ln), (0.0035, -ln), (0.0035, 0.0), (-0.0035, 0.0)], 0.007, (x, y - 0.095), 0.0, t.steel, proud=0.016)
+    hx, hy = t.hook(-0.05, 1.1, reach=0.03)
+    t.hook(0.25, 1.1, reach=0.03)
+    frame = [(-0.2, -0.004), (0.2, -0.004), (0.2, 0.07), (0.19, 0.07), (0.19, 0.004), (-0.19, 0.004), (-0.19, 0.07), (-0.2, 0.07)]
+    t.shape(frame, 0.008, (hx + 0.15, hy), 0.0, t.steel, proud=0.02)
+    t.shape(rect(0.38, 0.012), 0.0008, (hx + 0.15, hy + 0.064), 0.0, t.steel, proud=0.022)
+    t.shape([(0.0, 0.0), (0.07, 0.0), (0.08, 0.03), (0.07, 0.06), (0.0, 0.05)], 0.024, (hx + 0.35, hy + 0.006), 0.0, t.wood, proud=0.012)
 
 
 def on_bench(t):
@@ -325,6 +339,7 @@ timber()
 board()
 tools = Tools()
 hang_tools(tools)
+more_tools(tools)
 on_bench(tools)
 tools.commit()
 vise()

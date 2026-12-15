@@ -26,7 +26,6 @@ func build_stations() -> void:
 	scrap.position = Vector3(-7.0, 0, -1.6)
 	add_child(scrap)
 	var crates := CrateDelivery.new()
-	crates.name = &"CrateDelivery"  # (it sends an RPC: a fixed name on every peer)
 	crates.position = Vector3(-6.9, 0, 0.5)
 	crates.rotation.y = PI * 0.5
 	add_child(crates)

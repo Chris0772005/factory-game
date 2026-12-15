@@ -30,7 +30,6 @@ func build_stations() -> void:
 		mold.cool_time = COOL_TIME
 		add_child(mold)
 	var crates := CrateDelivery.new()
-	crates.name = &"CrateDelivery"  # (it sends an RPC: a fixed name on every peer)
 	crates.position = Vector3(4.85, 0, 3.35)
 	crates.rotation.y = -0.35
 	add_child(crates)

@@ -46,14 +46,15 @@ static func create_bucket(data: Dictionary) -> WaterBucket:
 
 func _ready() -> void:
 	add_to_group(&"buckets")
+	_prev_pos = global_position
 	_pivot = Node3D.new()
 	add_child(_pivot)
 	if not StationKit.visual():
 		return
 	# Shapes from tools/blender/buckets.py: the scrap bucket's build, smaller, cleaner, with scale inside.
 	var model := StationModel.parts(MODEL)
-	var steel := StationKit.metal("bucket_steel", {steel_color = Color("#a9afb2"), rust = 0.15, dents = 0.4,
-		metallic_steel = 0.7, roughness_steel = 0.35})
+	# The same galvanised sheet as the scrap bucket (its own steel read as rusty in the hall light).
+	var steel := MachineArt.galv_mat()
 	StationModel.add(_pivot, model, "bucket_shell", steel)
 	StationModel.add(_pivot, model, "bucket_lime", StationKit.clay("bucket_lime", {body_color = Color("#cfc8b6"), glaze = 0.0,
 		cracks = 0.2, soot = 0.0, roughness_base = 0.85, drip_amount = 0.0}), false, false)
@@ -199,11 +200,22 @@ func _physics_process(delta: float) -> void:
 func _carry_motion(delta: float) -> void:
 	if _bail:
 		var target := 0.0 if is_held() else ScrapBucket.BAIL_REST
-		_bail_speed += ((target - _bail.rotation.x) * 60.0 - _bail_speed * 7.0) * delta
-		_bail.rotation.x = clampf(_bail.rotation.x + _bail_speed * delta, -0.3, ScrapBucket.BAIL_REST + 0.05)
+		var dt := minf(delta, 0.05)
+		_bail_speed += ((target - _bail.rotation.x) * 60.0 - _bail_speed * 7.0) * dt
+		_bail.rotation.x += _bail_speed * dt
+		# It comes to rest against the wall: a stop it bounces off, not one it goes through.
+		if _bail.rotation.x > ScrapBucket.BAIL_REST:
+			_bail.rotation.x = ScrapBucket.BAIL_REST
+			_bail_speed = -0.3 * _bail_speed
+		elif _bail.rotation.x < -0.3:
+			_bail.rotation.x = -0.3
+			_bail_speed = -0.3 * _bail_speed
 	if _water == null or not full:
 		_slosh = Vector2.ZERO
 		_slosh_speed = Vector2.ZERO
+		# (Keep the motion current, so filling it does not read as a jump.)
+		_prev_pos = global_position
+		_last_vel = linear_velocity
 		return
 	var vel := linear_velocity
 	if is_held():
@@ -212,8 +224,9 @@ func _carry_motion(delta: float) -> void:
 	_prev_pos = global_position
 	var acc := global_transform.basis.inverse() * ((vel - _last_vel) / maxf(delta, 1e-4))
 	_last_vel = vel
-	var push := Vector2(acc.z, -acc.x) * 0.012
-	_slosh_speed += (push - _slosh * 90.0 - _slosh_speed * 4.0) * delta * 10.0
-	_slosh += _slosh_speed * delta
+	# The surface leans against the acceleration (about atan(a / g), a little less), with some overshoot.
+	var push := Vector2(acc.z, -acc.x) / 9.8 * 0.7
+	_slosh_speed += ((push - _slosh) * 120.0 - _slosh_speed * 9.0) * minf(delta, 0.05)
+	_slosh += _slosh_speed * minf(delta, 0.05)
 	_slosh = _slosh.limit_length(0.12)
 	_water.rotation = Vector3(_slosh.x, 0.0, _slosh.y)
