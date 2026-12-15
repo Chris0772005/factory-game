@@ -49,7 +49,7 @@ const CONTACTS := {
 	&"lena": {name = "Lena", ladder = 0, rank = 2, model = "Casual_Woman", spots = [&"bank"],
 		wants = [&"scrap_ring", &"scrap_coin", &"scrap_tooth"], count = [1, 1], factor = 4.5, hours = 4.0,
 		lines = ["Ich restauriere alten Schmuck. Hast du %s? Treffen vor der Bank.",
-			"Ein Kunde sucht %s. Wenn du eins findest, zahle ich das Vierfache."]},
+			"Ein Kunde sucht %s. Wenn du so etwas findest, zahle ich das Vierfache."]},
 	&"rocco": {name = "Rocco", ladder = 1, rank = 0, model = "Casual", spots = [&"passage", &"alley"],
 		wants = [&"hot_plates", &"hot_shiv", &"hot_gearknuckle", &"hot_baton", &"hot_cashbox"], count = [1, 2], factor = 1.5, hours = 2.5,
 		night = 0.25,
@@ -60,7 +60,7 @@ const CONTACTS := {
 		wants = [&"hot_pistol", &"hot_zipgun", &"hot_jewels", &"hot_cashbox"], count = [1, 1], factor = 1.6, hours = 3.0,
 		night = 0.5,
 		lines = ["Man sagt, du kommst an %s. Ich zahl mehr als der Pfandleiher.",
-			"Ich brauch %s. Unter dem Viadukt. Und lass dich nicht verfolgen.",
+			"Ich brauch %s. Wo, steht unten. Und lass dich nicht verfolgen.",
 			"%s. Heute noch. Du weißt, wo."]},
 }
 
@@ -149,6 +149,7 @@ func _demo() -> void:
 	var m := write(&"muetze")
 	m.kind = &"hot_pistol"
 	m.night = true
+	m.spot = &"viaduct_w"
 	m.pay = pay_for(&"muetze", &"hot_pistol", 1, true)
 	m.text = "Ich brauch %s. Unter dem Viadukt. Und lass dich nicht verfolgen." % goods_text(&"hot_pistol", 1)
 	_publish()
