@@ -42,3 +42,5 @@ extracted from skip.glb by Godot's importer: same author and licence as skip.glb
 
 drum_furnace.glb, crucible.glb, mold_box.glb: own work of this project, built procedurally by
 tools/blender/drum_furnace.py, crucible.py and mold_box.py (no outside models, textures or scans in them).
+model_bench.glb, quench_trough.glb, sell_crate.glb, order_board.glb: own work of this project, built procedurally by
+tools/blender/model_bench.py, quench_trough.py, sell_crate.py and order_board.py.

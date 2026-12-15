@@ -226,6 +226,71 @@ def arc_points(center, u, v, radius, a0, a1, steps):
     return [c + (u * math.cos(a0 + (a1 - a0) * i / steps) + v * math.sin(a0 + (a1 - a0) * i / steps)) * radius for i in range(steps + 1)]
 
 
+# ------------------------------------------------------------------ workshop pieces
+
+def plank(size, seed=0.0, warp=0.003, rough=0.0006, cuts=None, split_ends=0.0, ease=None):
+    """A sawn board along X: size (length, thickness, width) centred on the origin, eased edges, cut into
+    enough rows along its length to bow (`warp`, m at mid-length, cupped and twisted a little), with sawn
+    roughness on every face (`rough`) and, with `split_ends` (m), ragged, splintered end grain. `ease` is the
+    radius of the eased edges (default an eighth of the smaller section side)."""
+    lx, ly, lz = size
+    n = cuts if cuts is not None else max(2, int(lx / 0.05))
+    bm = box(size)
+    for k in range(1, n):
+        x = -lx / 2 + lx * k / n
+        geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+        bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(x, 0, 0), plane_no=(1, 0, 0))
+    bevel(bm, min(ly, lz) * 0.12 if ease is None else ease, 1, 40)
+    for v in bm.verts:
+        p = v.co
+        t = p.x / (lx / 2)  # -1..1 along the board
+        bow = warp * (1 - t * t) * (0.6 + 0.4 * noise3((seed, 0, 0), 1.0, seed))
+        twist = warp * 0.6 * t * (p.z / max(lz, 1e-6)) * noise3((seed, 1, 0), 1.0, seed)
+        cup = warp * 0.3 * (2 * p.z / max(lz, 1e-6)) ** 2
+        p.y += bow + twist + cup
+        p += Vector((noise3(p, 60, seed), noise3(p, 60, seed + 1), noise3(p, 60, seed + 2))) * rough
+        if split_ends and abs(t) > 0.97:
+            p.x += noise3((p.y * 300, p.z * 90, seed), 1.0, seed) * split_ends
+    return bm
+
+
+def nail_head(r=0.0045, h=0.0018):
+    """A round wire-nail head, slightly domed and hammered a touch off true."""
+    bm = lathe([(0.0, h), (r * 0.6, h * 0.95), (r, h * 0.45), (r, 0.0), (0.0, 0.0)], 10, closed=False)
+    jitter(bm, r * 0.06, 200, random.random() * 9)
+    return bm
+
+
+def brick(chip, size=(0.22, 0.065, 0.105)):
+    """One brick with rounded edges, sometimes a corner knocked off."""
+    sx, sy, sz = size
+    b = box(size)
+    if chip:
+        corner = Vector((random.choice((-1, 1)) * sx / 2, sy / 2, random.choice((-1, 1)) * sz / 2))
+        n = Vector((corner.x / (sx / 2), 1.0, corner.z / (sz / 2))).normalized()
+        cut = random.uniform(0.012, 0.022)
+        geom = b.verts[:] + b.edges[:] + b.faces[:]
+        res = bmesh.ops.bisect_plane(b, geom=geom, plane_co=corner - n * cut, plane_no=n, clear_outer=True)
+        edges = [e for e in res["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
+        if edges:
+            bmesh.ops.edgeloop_fill(b, edges=edges)
+    bevel(b, 0.006, 2, 40)
+    jitter(b, 0.0012, 25, random.random() * 10)
+    return b
+
+
+def round_rect(hx, hz, r, y=0.0, steps=6):
+    """Closed path (list of Vector) round a rectangle of half-sizes hx, hz with corner radius r, at height y,
+    starting on the +z side and running counter-clockwise seen from above."""
+    pts = []
+    for cx, cz, a0 in ((hx - r, hz - r, 0.0), (hx - r, -hz + r, 0.5 * math.pi), (-hx + r, -hz + r, math.pi),
+            (-hx + r, hz - r, 1.5 * math.pi)):
+        for k in range(steps + 1):
+            a = a0 + 0.5 * math.pi * k / steps
+            pts.append(Vector((cx + math.sin(a) * r, y, cz + math.cos(a) * r)))
+    return pts
+
+
 # ------------------------------------------------------------------ parts
 
 class Part:

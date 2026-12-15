@@ -27,15 +27,16 @@ const LINE_PROMPTS := [
 @export var bell_mode := false
 
 var _pad_layer: CanvasLayer
+var _art: BenchArt
 
 
 func _ready() -> void:
 	add_to_group(&"interactable")
 	# The bench top is solid (things can be set on it); the rest is look.
 	StationKit.box_collider(self, Vector3(1.4, 0.08, 0.8), Transform3D(Basis(), Vector3(0, 0.9, 0)))
-	var art := BenchArt.new()
-	add_child(art)
-	art.build()
+	_art = BenchArt.new()
+	add_child(_art)
+	_art.build()
 
 
 func interact_point() -> Vector3:
@@ -49,6 +50,7 @@ func hint(_player: Node) -> String:
 
 
 func interact(player: Node) -> void:
+	_art.turn_vise()
 	var p := player as Player
 	var prompts: Array = BELL_PROMPTS if bell_mode else (LINE_PROMPTS if line_mode else PROMPTS)
 	var prompt: String = "Zeichne: " + prompts[randi() % prompts.size()]
