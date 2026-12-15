@@ -46,6 +46,8 @@ func build_level() -> void:
 	build_stations()
 	ScrapLine.build_for(self)
 	AutoFoundry.build_for(self)
+	# Standing in the quarter (stage U20): every hall counts it, the Schrotthalle shows it on the phone.
+	add_child(Reputation.new())
 	var hunt := SearchHunt.new()
 	hunt.name = "SearchHunt"
 	hunt.world = self

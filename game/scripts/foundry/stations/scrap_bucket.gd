@@ -367,6 +367,15 @@ func _lockup_near(player: Node3D) -> StorageLockup:
 	return best
 
 
+## The meeting place of a running phone deal in reach of `player` (DealSpot).
+func _deal_near(player: Node3D) -> DealSpot:
+	for node in get_tree().get_nodes_in_group(DealSpot.GROUP):
+		var spot := node as DealSpot
+		if spot.in_reach(player) and spot.wants_from(self):
+			return spot
+	return null
+
+
 ## The post office's counter, in reach of `player`.
 func _post_near(player: Node3D) -> PostOffice:
 	for node in get_tree().get_nodes_in_group(PostOffice.GROUP):
@@ -384,6 +393,9 @@ func held_hint(player: Node) -> String:
 	var load_text := "Eimer %d/%d · %d $" % [count, capacity(), worth]
 	if count == 0:
 		return "Eimer leer – neben den Schrottberg stellen (Linksklick) und wühlen"
+	var deal := _deal_near(player as Node3D)
+	if deal:
+		return deal.bucket_hint(self)
 	var counter := _counter_near(player as Node3D)
 	if counter and hot > 0:
 		return counter.bucket_hint(counter.worth_of(hot_kinds()))
@@ -404,7 +416,7 @@ func held_hint(player: Node) -> String:
 	if _shop_near(player as Node3D):
 		if count == hot:
 			return "Kowalski: „Heiße Ware fass ich nicht an.“ → Police oder Pawn Shop"
-		return "[F] Schrott verkaufen · %d $" % worth
+		return "[F] Schrott verkaufen · %d $" % _shop_near(player as Node3D).with_rank(worth)
 	if _furnace_near(player as Node3D) and _metal_count() > 0:
 		return "[F] Metall in den Ofen kippen (%d Teile)" % _metal_count()
 	if is_full():
@@ -423,6 +435,10 @@ func use_start(player: Node) -> void:
 			unit.interact(player)
 		return
 	if count == 0:
+		return
+	var deal := _deal_near(player as Node3D)
+	if deal:
+		deal.take_from(self)
 		return
 	var counter := _counter_near(player as Node3D)
 	if counter and hot > 0:

@@ -310,6 +310,8 @@ func _run_shipping(delta: float) -> void:
 		var flight := clampf(Vector2(d.x, d.z).length() / 6.5, 0.75, 1.4)
 		var g: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 		piece.sleeping = false
+		# (Sold by the machine: counts for the missions, earns no standing, Reputation.)
+		piece.set_meta(&"shipped", true)
 		piece.linear_velocity = Vector3(d.x / flight, (d.y + 0.5 * g * flight * flight) / flight, d.z / flight)
 		piece.angular_velocity = Vector3(randf_range(-3, 3), randf_range(-3, 3), randf_range(-3, 3))
 		_ship_fx.rpc(piece.global_position)

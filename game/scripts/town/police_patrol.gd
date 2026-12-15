@@ -367,6 +367,11 @@ func _chase(delta: float) -> void:
 		# (While a colleague is still after them, nobody has got away yet.)
 		if _partners().is_empty():
 			_got_away(law)
+			# Lost with the goods still on them: a real escape, worth standing on the street.
+			if not empty_handed:
+				var rep := Reputation.of(get_tree())
+				if rep:
+					rep.escaped()
 		_end_chase()
 
 

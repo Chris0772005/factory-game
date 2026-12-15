@@ -238,11 +238,12 @@ func _run() -> void:
 	_check(missions.current(2).stat == &"hot_sold_night", "a mission asks for sales at night (%s)" % missions.current(2).text)
 	# A save from before this mission: the same mission in the same round (0 hot goods, 1 weapons
 	# or - without the workbench - the escape, 2 the escape, 3 the cast weapon, 4 hot goods again).
-	_check(Missions._moved(2, 0, 5) == 0 and Missions._moved(2, 1, 5) == 1 and Missions._moved(2, 2, 5) == 2 and Missions._moved(2, 3, 5) == 4
-		and Missions._moved(2, 4, 5) == 5 and Missions._moved(2, 7, 5) == 8 and Missions._moved(2, 8, 6) == 8,
+	# Since U20 the phone's deal mission stands behind the night sales: later places are one on.
+	_check(Missions._moved(2, 0, 5) == 0 and Missions._moved(2, 1, 5) == 1 and Missions._moved(2, 2, 5) == 2 and Missions._moved(2, 3, 5) == 5
+		and Missions._moved(2, 4, 5) == 6 and Missions._moved(2, 7, 5) == 9 and Missions._moved(2, 8, 6) == 9,
 		"a save from before keeps its mission (%d %d %d %d %d, %d)" % [Missions._moved(2, 0, 5), Missions._moved(2, 1, 5), Missions._moved(2, 2, 5),
 			Missions._moved(2, 3, 5), Missions._moved(2, 4, 5), Missions._moved(2, 7, 5)])
-	var old_list: Array = (Missions.TRACKS[2].list as Array).filter(func(m: Dictionary) -> bool: return m.stat != &"hot_sold_night")
+	var old_list: Array = (Missions.TRACKS[2].list as Array).filter(func(m: Dictionary) -> bool: return m.stat != &"hot_sold_night" and m.stat != &"deal_done")
 	var kept := true
 	for at in old_list.size():
 		kept = kept and (Missions.TRACKS[2].list as Array)[Missions._moved(2, at, old_list.size())] == old_list[at]
