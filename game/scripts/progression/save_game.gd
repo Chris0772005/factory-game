@@ -1,6 +1,7 @@
 class_name SaveGame
 ## Host-side save file: money, upgrades, the level to resume in, the gallery
-## of best castings, the loan at the bank and the hands the crew has hired.
+## of best castings, the loan at the bank, the hands the crew has hired and the
+## day and hour in the quarter.
 ##
 ## Only real play sessions touch the file. Tests (scenes under `res://tests/`),
 ## showcase/screenshot runs (`--shot=`), attract-mode menu backgrounds and runs
@@ -44,6 +45,7 @@ static func save(world: GameWorld, level := "") -> void:
 		finds = (world.get("find_book") as FindBook).to_save() if world.get("find_book") else [],
 		bank = world.bank.to_save() if world.bank else {},
 		hands = HiredHand.to_save(world.get_tree()),
+		clock = TownClock.to_save(world.get_tree()),
 		time = Time.get_unix_time_from_system(),
 		rate = _rate(world),
 	}
@@ -77,6 +79,7 @@ static func load_into(world: GameWorld) -> bool:
 	if world.bank:
 		world.bank.load_save(data.get("bank", {}))
 	HiredHand.load_save(world.get_tree(), data.get("hands", []))
+	TownClock.load_save(world.get_tree(), data.get("clock", {}))
 	last_away = {time = float(data.get("time", 0.0)), rate = float(data.get("rate", 0.0))}
 	return true
 
@@ -106,3 +109,4 @@ static func reset() -> void:
 	if FileAccess.file_exists(PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 	HiredHand.pay_roll = []
+	TownClock.last = {}

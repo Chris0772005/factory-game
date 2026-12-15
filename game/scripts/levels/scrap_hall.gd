@@ -5,7 +5,8 @@ extends FoundryLevel
 ## bigger bucket – and then the foundry corner (furnace, molds, drawing
 ## bench), where the metal from the heap becomes castings worth many times
 ## the scrap price. Conveyor and grab arm follow; the garage is the next plot.
-## Set: ScrapHallSet, light: GarageLighting in its daylight grade.
+## Set: ScrapHallSet, light: GarageLighting in its daylight grade, which TownSky lets pass round
+## the clock (TownClock).
 
 const SPAWN := Vector3(3.2, 0.2, 5.6)
 const FURNACE_POS := Vector3(6.6, 0, -4.8)
@@ -25,6 +26,20 @@ func build_level() -> void:
 func build_stations() -> void:
 	GarageLighting.build(self)
 	GarageLighting.daylight(self)
+	# The day passes (stage U17): the clock, and the sky and the sun that follow it.
+	var clock := TownClock.new()
+	if attract_mode:
+		# (Behind the main menu it is always noon, and that time is nobody's.)
+		clock.hour = TownClock.NOON
+		clock.speed = 0.0
+		clock.keeps = false
+	add_child(clock)
+	if not attract_mode and Network.is_sim_authority():
+		# The hour stands in the save file: it is written at every full hour too, not only when money
+		# moves (a night waited out would otherwise begin again after "Weiter").
+		clock.struck.connect(func(_hour: int) -> void: _autosave())
+	TownSky.build(self)
+	add_child(TownLights.new())
 	var heap := ScrapMountain.new()
 	heap.position = Vector3(-1.2, 0, -2.0)
 	add_child(heap)
@@ -118,6 +133,18 @@ func _build_town() -> void:
 	cop.ways = [Vector2(TownStreets.PASSAGE.x + 0.3, TownStreets.PASSAGE.y - 0.3), Vector2(TownStreets.ALLEY_EAST.x + 0.3, TownStreets.ALLEY_EAST.y - 0.3)]
 	cop.lanes = [-3.1, (TownStreets.ALLEY_EAST.x + TownStreets.ALLEY_EAST.y) * 0.5] as Array[float]
 	add_child(cop)
+	# The night patrol (TownClock: 21 until 5 o'clock): a second officer on the same pavement, a
+	# step nearer the houses. He comes out of the station's door and goes back in there.
+	var night_cop := PolicePatrol.new()
+	night_cop.name = "NightPatrol"
+	night_cop.shift = [TownClock.NIGHT_FROM, TownClock.NIGHT_UNTIL]
+	night_cop.post = Vector3(ScrapHallSet.POLICE.x, 0.05, ScrapHallSet.FRONT_Z - 1.0)
+	night_cop.route = [Vector3(ScrapHallSet.BEAT_X - 4.0, 0, ScrapHallSet.BEAT_Z + 1.0), Vector3(-ScrapHallSet.BEAT_X + 4.0, 0, ScrapHallSet.BEAT_Z + 1.0)]
+	night_cop.position = night_cop.post
+	night_cop.keep_out = cop.keep_out
+	night_cop.ways = cop.ways
+	night_cop.lanes = cop.lanes
+	add_child(night_cop)
 	_build_walkers()
 	_build_hands()
 	# The town's cars drive down the street.
@@ -167,6 +194,11 @@ func _build_town() -> void:
 		elif arg == "--hunt":
 			# Art check: a Suchauftrag is running (its pill in the column under the money).
 			(func() -> void: (get_tree().get_first_node_in_group(&"search_hunts") as SearchHunt).start()).call_deferred()
+		elif arg.begins_with("--hour="):
+			# Art check: the clock stands at that hour of the day ("21.5" is half past nine at night).
+			var town_clock := TownClock.of(get_tree())
+			town_clock.set_time(1, float(arg.trim_prefix("--hour=")))
+			town_clock.speed = 0.0
 		elif arg == "--boost":
 			# Art check: the crew has had coffee and stew at the diner (the pills on the HUD).
 			CrewBoost.of(get_tree()).left = {&"coffee": 152.0, &"meal": 221.0}

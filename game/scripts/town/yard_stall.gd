@@ -155,6 +155,9 @@ func toss_point() -> Vector3:
 
 
 func toss_hint(body: Node3D) -> String:
+	if not TownClock.is_open(get_tree(), &"stall"):
+		return "Auf den Verkaufstisch legen · Kunden zahlen %d $ – erst wieder ab %s" % [
+			price_now(body), TownClock.hour_text(float((TownClock.HOURS[&"stall"] as Array)[0]))]
 	return "Auf den Verkaufstisch legen · Kunden zahlen %d $" % price_now(body)
 
 
@@ -269,6 +272,12 @@ func interact(_player: Node) -> void:
 func hint(_player: Node) -> String:
 	var n := goods().size()
 	var keeper := HiredHand.serving_at(self)
+	# In the evening and at night nobody buys (TownClock).
+	if not TownClock.is_open(get_tree(), &"stall"):
+		var from := TownClock.hour_text(float((TownClock.HOURS[&"stall"] as Array)[0]))
+		if n == 0:
+			return "Verkaufstisch · Feierabend: Kunden kaufen erst wieder ab %s – Ware kann schon ausgelegt werden" % from
+		return "Verkaufstisch · %d Stück liegen aus – Feierabend: Kunden kaufen erst wieder ab %s" % [n, from]
 	if n == 0:
 		return "Verkaufstisch · Funde oder Gussstücke herbringen – Passanten zahlen mehr als der Händler"
 	if keeper:
@@ -297,7 +306,9 @@ func _physics_process(delta: float) -> void:
 		if int(state[0]) != int(who.stop) or float(state[1]) < LOOK_TIME or int(_laps.get(i, -1)) == int(state[2]):
 			continue
 		_laps[i] = int(state[2])
-		_serve(i)
+		# (In the evening they only look: the stall's day is over.)
+		if TownClock.is_open(get_tree(), &"stall"):
+			_serve(i)
 
 
 ## Host: customer `index` has looked the table over and buys one piece, if there is one.

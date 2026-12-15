@@ -8,6 +8,7 @@ extends Node3D
 ## for the scrap truck. The boom gates lift for them, and their wheels turn with the way they go.
 ## The host drives them and tells the others a few times a second where each one is; in between
 ## every peer drives them on by the same rules, so a car stops for a player on every screen.
+## After dark they drive with their lamps on, and at night (TownClock) fewer of them come.
 
 const GROUP := &"town_traffic"
 ## Every car's node is in this group (the boom gates and the scrap truck look for them).
@@ -30,6 +31,12 @@ const PERSON_MARGIN := 0.6
 ## At most this many cars at once, a new one every so many seconds (from, to).
 const MAX_CARS := 4
 const SPAWN_EVERY := Vector2(6.0, 15.0)
+## At night: at most so many, and so many times as long between two.
+const NIGHT_CARS := 2
+const NIGHT_GAP := 2.5
+## The headlamps' glow on the lamp glass, and the beam on the road ahead (energy, reach m, angle).
+const LAMP_GLOW := 2.4
+const BEAM := Vector3(4.5, 19.0, 38.0)
 ## The host says where the cars are this often (s); a car further off than SNAP (m) jumps there.
 const SYNC_EVERY := 0.25
 const SNAP := 5.0
@@ -66,6 +73,10 @@ class Car:
 	var node: Node3D
 	var wheels: Array = []
 	var loop: AudioStreamPlayer3D
+	## What lights up after dark: the beam on the road and [mesh, surface, lit material] of the lamps.
+	var beam: SpotLight3D
+	var lamps: Array = []
+	var lit := false
 
 
 ## Art checks: the cars stand where they were put, and no new ones come.
@@ -176,8 +187,9 @@ func _physics_process(delta: float) -> void:
 	if Network.is_sim_authority():
 		_spawn_in -= delta
 		if _spawn_in <= 0.0:
-			_spawn_in = _rng.randf_range(SPAWN_EVERY.x, SPAWN_EVERY.y)
-			if _cars.size() < MAX_CARS and _entry_clear() and not _truck_out():
+			var night := TownClock.is_night(get_tree())
+			_spawn_in = _rng.randf_range(SPAWN_EVERY.x, SPAWN_EVERY.y) * (NIGHT_GAP if night else 1.0)
+			if _cars.size() < (NIGHT_CARS if night else MAX_CARS) and _entry_clear() and not _truck_out():
 				send_car()
 	var people := get_tree().get_nodes_in_group(&"players") + get_tree().get_nodes_in_group(PolicePatrol.GROUP) \
 		+ get_tree().get_nodes_in_group(TownWalkers.GROUP)
@@ -263,6 +275,13 @@ func _show(car: Car, delta: float) -> void:
 	for entry: Array in car.wheels:
 		# The wheels' axles lie along their own Z, which points to the car's right.
 		(entry[0] as Node3D).transform = (entry[1] as Transform3D) * Transform3D(Basis(Vector3(0, 0, 1), -car.roll), Vector3.ZERO)
+	var dark := TownSky.lamps_on(TownClock.hour_of(get_tree()))
+	if dark != car.lit:
+		car.lit = dark
+		if car.beam:
+			car.beam.visible = dark
+		for lamp: Array in car.lamps:
+			(lamp[0] as MeshInstance3D).set_surface_override_material(int(lamp[1]), lamp[2] if dark else null)
 	if car.loop:
 		var pace := clampf(car.v / CRUISE, 0.0, 1.2)
 		car.loop.pitch_scale = 0.72 + 0.5 * pace
@@ -344,6 +363,31 @@ func _add_car(id: int, kind: int, paint: int, s: float, v: float) -> Car:
 			ParkedVehicle.dress(art, model, Color(0, 0, 0, 0) if model == ParkedVehicle.VAN else PAINTS[car.paint])
 			for wheel in art.find_children("wheel_*", "Node3D", true, false):
 				car.wheels.append([wheel, (wheel as Node3D).transform])
+			# The lamps: their glass glows by its own picture, and one beam lies on the road ahead
+			# (the car's nose points along its +X).
+			for part in art.find_children("*", "MeshInstance3D", true, false):
+				var mi := part as MeshInstance3D
+				for surface in mi.mesh.get_surface_count() if mi.mesh else 0:
+					var mat := mi.mesh.surface_get_material(surface) as BaseMaterial3D
+					if mat == null:
+						continue
+					# Lamp glass by its name (the cars), or a body with a light map for its lamps (the van).
+					var label := mat.resource_name.to_lower()
+					var glass := label.contains("light") and not label.contains("paint")
+					if not glass and mat.emission_texture == null:
+						continue
+					var glow := mat.duplicate() as BaseMaterial3D
+					glow.emission_enabled = true
+					if glass:
+						glow.emission = Color.WHITE
+						glow.emission_texture = mat.albedo_texture
+					glow.emission_energy_multiplier = LAMP_GLOW
+					car.lamps.append([mi, surface, glow])
+			car.beam = VehicleFinish.beam(car.node, Vector3(car.size.x * 0.5 - 0.15, 0.62, 0), Vector3(1.0, -0.1, 0.0), BEAM.x, BEAM.y, BEAM.z)
+			car.beam.distance_fade_enabled = true
+			car.beam.distance_fade_begin = 60.0
+			car.beam.distance_fade_length = 15.0
+			car.beam.visible = false
 		car.loop = Sfx.make_loop(car.node, &"car_loop")
 		car.loop.position = Vector3(0.6, 0.6, 0)
 		car.loop.volume_db = -22.0

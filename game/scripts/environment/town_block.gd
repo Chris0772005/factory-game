@@ -19,7 +19,9 @@ const TREE := "res://assets/models/nature/street_tree.glb"
 ## sign_back, floor (colour of a wooden floor) or floor_scan (a photo scan of EnvMesh.SCANS, laid
 ## floor_tile metres wide), lining (colour), lamp (colour), strips (false: no strip lights under the
 ## ceiling, the house brings lamps of its own), storeys (floors over the ground floor: windows only,
-## nobody gets up there), scan / tone (the wall, see wall_material).
+## nobody gets up there), scan / tone (the wall, see wall_material), hours (a key of TownClock.HOURS:
+## the house keeps those hours, with a lit OPEN / CLOSED sign in its door and a dark room while it
+## is shut, see TownLights).
 static func house(set: Node3D, base: Vector3, w: float, d: float, opts := {}) -> void:
 	var key: String = opts.get("key", "house")
 	var door_x: float = opts.get("door_x", 0.0)
@@ -131,6 +133,11 @@ static func house(set: Node3D, base: Vector3, w: float, d: float, opts := {}) ->
 	lamp.omni_attenuation = 1.1
 	lamp.position = base + Vector3(0, ROOM_H - 0.45, d * 0.5)
 	set.add_child(lamp)
+	# A house that keeps hours: its room goes dark when it shuts, and the sign under the lintel of
+	# its door says which it is.
+	if opts.has("hours"):
+		TownLights.room(set, base, Vector3(w, HEIGHT, d), opts.hours)
+		TownLights.open_sign(set, base + Vector3(door_x, DOOR_H - 0.24, WALL * 0.5), opts.hours)
 
 
 ## The wall of a house, a photo scan (EnvMesh.scan): `scan` names it and `tone` may tint it; without a
@@ -215,6 +222,7 @@ static func block(set: Node3D, base: Vector3, w: float, d: float, opts := {}) ->
 	var door := EnvMesh.wood("town_block_door", {base_color = Color("#3a2d24"), grain_color = Color("#221a14"), weathering = 0.3, roughness_base = 0.6})
 	var panes := []
 	var curtains := []
+	var lit := [[], [], []]
 	var frames := []
 	var stones := []
 	var doors := []
@@ -250,8 +258,7 @@ static func block(set: Node3D, base: Vector3, w: float, d: float, opts := {}) ->
 					continue
 				var mid := origin + along * u + Vector3.UP * (sill + 0.75)
 				pick = (pick * 1103515245 + 12345) & 0x7fffffff
-				var target := curtains if pick % 10 < 3 else panes
-				_window(mid, turn, out, along, target, frames, stones)
+				_window(mid, turn, out, along, _pane_list(pick, panes, curtains, lit), frames, stones)
 		# Plinth (on the front it stops either side of the door) and the string course over the ground floor.
 		var door_u := (bays / 2 + 0.5 - bays * 0.5) * pitch
 		var runs := [[-width * 0.5 - 0.05, door_u - 0.63], [door_u + 0.63, width * 0.5 + 0.05]] if front_door else [[-width * 0.5 - 0.05, width * 0.5 + 0.05]]
@@ -262,10 +269,31 @@ static func block(set: Node3D, base: Vector3, w: float, d: float, opts := {}) ->
 	EnvMesh.add(set, EnvMesh.merge(panes), glass, Transform3D(), false)
 	if not curtains.is_empty():
 		EnvMesh.add(set, EnvMesh.merge(curtains), drawn, Transform3D(), false)
+	_add_lit(set, lit)
 	EnvMesh.add(set, EnvMesh.merge(frames), frame, Transform3D(), false)
 	EnvMesh.add(set, EnvMesh.merge(stones), stone())
 	if not doors.is_empty():
 		EnvMesh.add(set, EnvMesh.merge(doors), door, Transform3D(), false)
+
+
+## Which list the pane of a window goes to, by its lot `pick`: three in ten have the curtains drawn,
+## and behind two of those three somebody is at home in the evening: they go to one of the three
+## lists of `lit` (TownLights.pane: a drawn curtain by day, lit at night, each list at hours of its
+## own). The others are dark glass.
+static func _pane_list(pick: int, panes: Array, curtains: Array, lit: Array) -> Array:
+	var lot := pick % 10
+	if lot >= 3:
+		return panes
+	if lot == 0:
+		return curtains
+	return lit[(pick / 10) % lit.size()]
+
+
+## The lit windows of a house (see `_pane_list`), one mesh for each list that holds any.
+static func _add_lit(set: Node3D, lit: Array) -> void:
+	for slot in lit.size():
+		if not (lit[slot] as Array).is_empty():
+			EnvMesh.add(set, EnvMesh.merge(lit[slot]), TownLights.pane(slot), Transform3D(), false)
 
 
 ## One window of a row, its middle at `mid` on a face that looks `out` (`along` runs along the face):
@@ -301,6 +329,7 @@ static func _upper(set: Node3D, base: Vector3, w: float, d: float, storeys: int,
 	frame.roughness = 0.55
 	var panes := []
 	var curtains := []
+	var lit := [[], [], []]
 	var frames := []
 	var stones := []
 	var faces := [
@@ -322,11 +351,12 @@ static func _upper(set: Node3D, base: Vector3, w: float, d: float, storeys: int,
 			for b in bays:
 				var mid := origin + along * ((b + 0.5 - bays * 0.5) * pitch) + Vector3.UP * (HEIGHT + s * floor_h + 1.7)
 				pick = (pick * 1103515245 + 12345) & 0x7fffffff
-				_window(mid, turn, out, along, curtains if pick % 10 < 3 else panes, frames, stones)
+				_window(mid, turn, out, along, _pane_list(pick, panes, curtains, lit), frames, stones)
 		stones.append(EnvMesh.piece(EnvMesh.box(Vector3(width + 0.12, 0.12, 0.08)), Transform3D(turn, origin + Vector3.UP * (HEIGHT + 0.3) + out * 0.04)))
 	EnvMesh.add(set, EnvMesh.merge(panes), glass, Transform3D(), false)
 	if not curtains.is_empty():
 		EnvMesh.add(set, EnvMesh.merge(curtains), drawn, Transform3D(), false)
+	_add_lit(set, lit)
 	EnvMesh.add(set, EnvMesh.merge(frames), frame, Transform3D(), false)
 	EnvMesh.add(set, EnvMesh.merge(stones), stone())
 

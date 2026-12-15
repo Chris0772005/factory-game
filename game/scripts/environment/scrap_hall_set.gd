@@ -179,6 +179,8 @@ func _lamps() -> void:
 		l.shadow_enabled = (i == 0 or i == 4) and not EnvQuality.disabled("shadows")
 		add_child(l)
 	var window_light := SpotLight3D.new()
+	# (TownLights finds it by this name: at night no daylight falls in.)
+	window_light.name = "WindowLight"
 	window_light.light_color = Color("#b9c6ff")
 	window_light.light_energy = 3.0
 	window_light.spot_range = 20.0
@@ -283,7 +285,7 @@ func _town() -> void:
 	# The diner: cream render over a red brick foot, two wide windows, the door on the right.
 	TownBlock.house(self, DINER, 10.0, HOUSE_D, {key = "diner", plaster = Color("#d9d0b8"), brick = Color("#7a3b30"), door_x = DINER_DOOR_X,
 		windows = [[-4.3, -1.3], [-0.5, 1.9]], sign = "MOLLY'S DINER", sign_back = Color("#7a1f1c"), sign_color = Color("#f4e7c8"),
-		floor_scan = "floor_tiles_06", floor_tile = 1.6, lining = Color("#e3dccb"), trim = Color("#7a1f1c"), lamp = Color("#ffe2b0"), strips = false})
+		floor_scan = "floor_tiles_06", floor_tile = 1.6, lining = Color("#e3dccb"), trim = Color("#7a1f1c"), lamp = Color("#ffe2b0"), strips = false, hours = &"diner"})
 	TownBlock.counter(self, DINER + Vector3(0, 0, COUNTER_Z), 9.4, "diner_counter", Color("#6a2a24"))
 	TownBlock.shelves(self, DINER + Vector3(-1.9, 0, HOUSE_D - TownBlock.WALL - 0.24), 5.2, "diner_shelf", 5, DINER_GOODS)
 	_diner_room()

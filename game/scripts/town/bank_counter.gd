@@ -45,6 +45,10 @@ func hint(_player: Node) -> String:
 	var world := get_tree().get_first_node_in_group(&"world") as GameWorld
 	if bank == null or world == null:
 		return ""
+	if not TownClock.is_open(get_tree(), &"shops"):
+		if bank.debt > 0:
+			return "Bank %s · Kredit: noch %s $ offen" % [TownClock.closed_text(&"shops"), HUD._format(bank.debt)]
+		return "Bank %s" % TownClock.closed_text(&"shops")
 	# A question about the other business (the loan was taken or paid off meanwhile) is no longer open.
 	var sure := _confirm_left > 0.0 and _confirm_settle == (bank.debt > 0)
 	if bank.debt > 0:
@@ -71,6 +75,8 @@ func interact(player: Node) -> void:
 	if bank == null or world == null:
 		return
 	var at := interact_point() + Vector3(0, 0.5, 0)
+	if TownClock.shut(get_tree(), &"shops", at):
+		return
 	var settling := bank.debt > 0
 	if settling and world.money < bank.debt:
 		world.popup_all(at, "Noch %s $ offen" % HUD._format(bank.debt), UITheme.BAD)

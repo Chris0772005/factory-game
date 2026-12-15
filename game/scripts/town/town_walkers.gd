@@ -5,6 +5,9 @@ extends Node3D
 ## and step aside for players and for the officer on the beat instead of bumping into them.
 ## Every round runs against one clock, so all players see the walkers in the same place; the host
 ## sends its clock round every few seconds.
+## At night (TownClock) every second one has gone home. They go and come back where no player is
+## looking, so nobody vanishes or appears in plain sight. That is worked out from the players' places
+## and headings, which every machine knows: all of them agree on who is out (cars stop for those).
 
 ## The walkers' figures are in this group.
 const GROUP := &"town_walkers"
@@ -13,6 +16,13 @@ const SYNC_EVERY := 4.0
 ## Within this distance of a player a walker gives way (m), and by how much at most.
 const GIVE_WAY := 1.1
 const SIDE_STEP := 0.7
+## Further off than this (m) a walker may go home or come back even in a player's view.
+const FAR := 55.0
+## Nearer than this (m) a player notices a walker whichever way they look.
+const NEAR := 4.0
+## What a player has in view: within this of their heading (as a cosine; wider than any screen, so
+## nobody is cut off at its edge).
+const VIEW := 0.1
 
 var clock := 0.0
 var _rounds: Array = []
@@ -35,7 +45,7 @@ func add_round(model: String, colors: Dictionary, stops: Array, offset := 0.0, p
 		var look: Vector3 = stops[i][2] if (stops[i] as Array).size() > 2 else to
 		legs.append([total, wait, walk, from, to, look])
 		total += wait + walk
-	var entry := {legs = legs, total = total, offset = offset, pace = pace, figure = null, side = 0.0, facing = 0.0}
+	var entry := {legs = legs, total = total, offset = offset, pace = pace, figure = null, side = 0.0, facing = 0.0, home = false}
 	if DisplayServer.get_name() != "headless":
 		var figure := TownFigure.make(model, colors)
 		add_child(figure)
@@ -83,7 +93,9 @@ func _physics_process(delta: float) -> void:
 	# Whom the walkers give way to: the players, the officer on the beat and the crew's hired hands.
 	var players := get_tree().get_nodes_in_group(&"players") + get_tree().get_nodes_in_group(PolicePatrol.GROUP) \
 		+ get_tree().get_nodes_in_group(HiredHand.GROUP)
-	for entry: Dictionary in _rounds:
+	var night := TownClock.is_night(get_tree())
+	for index in _rounds.size():
+		var entry: Dictionary = _rounds[index]
 		var figure := entry.figure as TownFigure
 		if figure == null:
 			continue
@@ -105,6 +117,19 @@ func _physics_process(delta: float) -> void:
 			# Standing: towards what there is to look at. Walking: where the way goes.
 			heading = (to - from) if moving else ((leg[5] as Vector3) - from)
 			break
+		# Every second one stays at home at night.
+		var home := night and index % 2 == 1
+		var back := false
+		if home != bool(entry.home) and not _in_view(at):
+			entry.home = home
+			figure.visible = not home
+			if home:
+				figure.remove_from_group(GROUP)
+			else:
+				figure.add_to_group(GROUP)
+				back = true
+		if bool(entry.home):
+			continue
 		heading.y = 0.0
 		var forward := heading.normalized() if heading.length() > 0.01 else Vector3.BACK
 		# A player in the way: step to the side that is nearer, and back once past.
@@ -120,6 +145,24 @@ func _physics_process(delta: float) -> void:
 		entry.facing = lerp_angle(float(entry.facing), atan2(forward.x, forward.z), minf(delta * 7.0, 1.0))
 		figure.rotation.y = entry.facing
 		figure.animate(delta, forward * float(entry.pace) if moving else Vector3.ZERO)
+		if back:
+			# (Back from home in another place: no gliding across the street in between.)
+			figure.reset_physics_interpolation()
+
+
+## Whether a player could see a figure standing at `at`.
+func _in_view(at: Vector3) -> bool:
+	for node in get_tree().get_nodes_in_group(&"players"):
+		var player := node as Node3D
+		var rel := at - player.global_position
+		rel.y = 0.0
+		var away := rel.length()
+		if away > FAR:
+			continue
+		# (A player's figure looks along its +Z.)
+		if away < NEAR or player.global_transform.basis.z.dot(rel / away) > VIEW:
+			return true
+	return false
 
 
 @rpc("authority", "call_remote", "unreliable")

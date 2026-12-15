@@ -17,6 +17,8 @@ var guide: Guide
 var find_book: FindBook
 var offline: OfflineIncome
 var _save_pending := false
+## Host: the crew is on its way to the next hall (see `travel_to`).
+var _leaving := false
 
 
 func build_level() -> void:
@@ -109,11 +111,20 @@ func on_unlock(id: StringName) -> void:
 		travel_to(UNLOCKS[id])
 
 
+## Host: on to the hall at `path`. From here on the save file names that hall: a save of this one
+## that was already under way (see `_autosave`) must not write its own name over it, or "Weiter"
+## would lead back here with the next hall bought and no way on.
+func travel_to(path: String) -> void:
+	if Network.is_sim_authority():
+		_leaving = true
+	super(path)
+
+
 func _autosave() -> void:
 	if _save_pending:
 		return
 	_save_pending = true
 	await get_tree().create_timer(1.0).timeout
 	_save_pending = false
-	if is_inside_tree():
+	if is_inside_tree() and not _leaving:
 		SaveGame.save(self)

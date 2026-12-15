@@ -266,6 +266,8 @@ func hint(player: Node) -> String:
 	var money := world.money if world else 0
 	match state:
 		State.WAITING:
+			if not TownClock.is_open(get_tree(), &"shops"):
+				return "%s · %s · Labour Exchange %s" % [who.name, who.job, TownClock.closed_text(&"shops")]
 			if money < int(who.fee):
 				return "%s · %s: %s · Handgeld %d $ (euch fehlen %d $), dann %d $ pro Minute" % [
 					who.name, who.job, who.does, who.fee, int(who.fee) - money, who.wage]
@@ -304,6 +306,8 @@ func _note_text() -> String:
 		Note.RETURNING:
 			return "kommt vom Scrap Dealer zurück"
 		Note.SERVING:
+			if not TownClock.is_open(get_tree(), &"stall"):
+				return "hat Feierabend bis %s – über Nacht kostet sie keinen Lohn" % TownClock.hour_text(float((TownClock.HOURS[&"stall"] as Array)[0]))
 			return "bedient am Verkaufstisch (Kunden nehmen %d Stück, +%d %%)" % [YardStall.KEEPER_BUYS, roundi((YardStall.KEEPER_BONUS - 1.0) * 100.0)]
 	return info().does
 
@@ -318,6 +322,8 @@ func interact(_player: Node) -> void:
 	var who := info()
 	match state:
 		State.WAITING:
+			if TownClock.shut(get_tree(), &"shops", _head()):
+				return
 			if world.money < int(who.fee):
 				world.popup_all(_head(), "Handgeld: %d $" % who.fee, UITheme.BAD)
 				return
@@ -550,6 +556,9 @@ func _think(delta: float) -> void:
 ## The wage: due after every minute at work. Without the money the hand stops (the runner first
 ## finishes his round) and takes it as soon as it is there.
 func _wage(delta: float) -> void:
+	# The stall keeper has the evening off (TownClock: nobody buys then), and no wage runs.
+	if role == &"keeper" and not TownClock.is_open(get_tree(), &"stall"):
+		return
 	_wage_left -= delta
 	if _wage_left > 0.0:
 		return

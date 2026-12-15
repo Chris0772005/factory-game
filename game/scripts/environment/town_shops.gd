@@ -103,7 +103,7 @@ static func hardware(set: Node3D) -> void:
 	var side := w * 0.5 - TownBlock.WALL
 	TownBlock.house(set, at, w, d, {key = "hardware", scan = "painted_worn_brick", door_x = 0.0, windows = [[-4.7, -1.5], [1.5, 4.7]],
 		sign = "HARDWARE", sign_back = Color("#1f4a3a"), sign_color = Color("#f2c84b"), floor_scan = "wood_floor_worn",
-		lining = Color("#e4dccb"), trim = Color("#1f4a3a"), lamp = Color("#ffe9c4"), storeys = 1})
+		lining = Color("#e4dccb"), trim = Color("#1f4a3a"), lamp = Color("#ffe9c4"), storeys = 1, hours = &"shops"})
 	# What is solid first (colliders are wanted on a headless host too): the bench against the back wall
 	# with the tools on show, the clerk's counter with its return to the bench, the shelves behind him.
 	var bench_z := back - 0.37
@@ -233,7 +233,7 @@ static func post_office(lot: Node3D) -> void:
 	var counter_z := ScrapHallSet.COUNTER_Z
 	TownBlock.house(lot, Vector3.ZERO, w, d, {key = "post", scan = "red_brick", door_x = POST_DOOR_X, windows = [[-4.6, -1.7], [-0.9, 1.6]],
 		sign = "POST OFFICE", sign_back = Color("#1d2f4f"), sign_color = Color("#f0e2b8"), floor_scan = "wood_floor_worn",
-		lining = Color("#dfd8c6"), trim = Color("#1d2f4f"), lamp = Color("#ffe6c0"), storeys = 2})
+		lining = Color("#dfd8c6"), trim = Color("#1d2f4f"), lamp = Color("#ffe6c0"), storeys = 2, hours = &"shops"})
 	# What is solid first (colliders are wanted on a headless host too).
 	TownBlock.counter(lot, Vector3(0, 0, counter_z), w - 0.6, "post_counter", Color("#4d3a2a"))
 	TownBlock.shelves(lot, Vector3(-3.1, 0, back - 0.24), 4.0, "post_shelf", 31, POST_GOODS)
@@ -306,7 +306,7 @@ static func labour_office(lot: Node3D) -> void:
 	var green := Color("#27473a")
 	TownBlock.house(lot, Vector3.ZERO, w, d, {key = "labour", scan = "red_brick", door_x = LABOUR_DOOR_X, windows = [[-0.8, 1.7], [2.3, 4.7]],
 		sign = "LABOUR EXCHANGE", sign_back = green, sign_color = Color("#efe3bf"), floor_scan = "wood_floor_worn",
-		lining = Color("#d9d3c0"), trim = green, lamp = Color("#ffe6c0"), storeys = 2})
+		lining = Color("#d9d3c0"), trim = green, lamp = Color("#ffe6c0"), storeys = 2, hours = &"shops"})
 	# What is solid first (colliders are wanted on a headless host too).
 	PhotoProp.place(lot, "painted_wooden_bench", Vector3(-side + 0.3, 0, 2.7), 90.0)
 	PhotoProp.place(lot, "barrel_stove", Vector3(-side + 0.55, 0, back - 0.6), 20.0)
@@ -517,7 +517,7 @@ static func bank(set: Node3D) -> void:
 	TownBlock.house(set, at, w, d, {key = "bank", scan = "large_sandstone_blocks", tone = Color("#c9bda4"), door_x = 0.0,
 		windows = [[-4.6, -2.3], [2.3, 4.6]], sign = "BANK", sign_back = Color("#23282e"), sign_color = Color("#e8c66a"),
 		floor_scan = "marble_01", floor_tile = 1.5, lining = Color("#e6dcc6"), trim = Color("#3a2a20"), lamp = Color("#ffe2b4"),
-		strips = false, storeys = 2})
+		strips = false, storeys = 2, hours = &"shops"})
 	# What is solid first: the counter across the room, the glass over it, the furniture.
 	TownBlock.counter(set, at + Vector3(0, 0, counter_z), side * 2.0 - 0.1, "bank_counter", Color("#3a2416"))
 	var screen_z := counter_z - 0.18

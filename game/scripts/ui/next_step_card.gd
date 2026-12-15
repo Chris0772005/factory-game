@@ -107,6 +107,8 @@ static func _hall_step(w: GameWorld, goal: StringName, pile: ScrapPile, furnace:
 	var bucket := tree.get_first_node_in_group(&"scrap_buckets") as ScrapBucket
 	var shop := tree.get_first_node_in_group(&"scrap_shops") as Node3D
 	var count := bucket.count if bucket else 0
+	# The shops of the quarter are shut in the evening and at night (TownClock): no sending there.
+	var shops_open := TownClock.is_open(tree, &"shops")
 	if goal == &"dig":
 		target = pile
 		return "Am Schrottberg F halten. Der Eimer daneben fängt die Funde."
@@ -118,6 +120,10 @@ static func _hall_step(w: GameWorld, goal: StringName, pile: ScrapPile, furnace:
 		var tool: Dictionary = w.upgrades.info(id)
 		if w.money < int(tool.cost):
 			break
+		if not shops_open:
+			target = pile
+			return "%d $ sind da: %s gibt es im HARDWARE Store, aber der öffnet erst um %s. Bis dahin weiter wühlen." % [
+				tool.cost, tool.name, TownClock.hour_text(float((TownClock.HOURS[&"shops"] as Array)[0]))]
 		for node in tree.get_nodes_in_group(ToolOffer.GROUP):
 			if (node as ToolOffer).upgrade == id:
 				target = node as Node3D
@@ -128,7 +134,7 @@ static func _hall_step(w: GameWorld, goal: StringName, pile: ScrapPile, furnace:
 			return "150 $ sind da: Schmelzofen an der Werkstatt-Tafel kaufen."
 		# Something the post office has on order pays most of all (the host knows what is in the bucket).
 		var post := tree.get_first_node_in_group(PostOffice.GROUP) as PostOffice
-		if goal == &"foundry_corner" and bucket and post and post.wanted_in(bucket) > 0:
+		if goal == &"foundry_corner" and shops_open and bucket and post and post.wanted_in(bucket) > 0:
 			target = post
 			return "Im Eimer liegt etwas, das die Post bestellt hat: Das POST OFFICE zahlt am meisten (an der Bank vorbei um die Ecke, Eimer hintragen, F)."
 		# Something dear in the bucket (the host knows what is in it): the crew's stall pays more for it.
@@ -143,7 +149,7 @@ static func _hall_step(w: GameWorld, goal: StringName, pile: ScrapPile, furnace:
 		var uncle := tree.get_first_node_in_group(&"guides") as Guide
 		# Money for a helper and never hired one: the labour exchange beyond Mill Street has hands for hire.
 		var digger := HiredHand.of(tree, &"digger")
-		if goal == &"foundry_corner" and Network.is_sim_authority() and uncle and int(uncle.stats.get("hired", 0)) == 0 and digger \
+		if goal == &"foundry_corner" and shops_open and Network.is_sim_authority() and uncle and int(uncle.stats.get("hired", 0)) == 0 and digger \
 				and digger.state == HiredHand.State.WAITING and w.money >= int(digger.info().fee) and w.money < 150:
 			target = digger
 			return "Hilfe gefällig? In der LABOUR EXCHANGE wartet Hugo: %d $ Handgeld, dann wühlt er für euch in den Eimer (aus der Halle rechts die Straße hinunter, über die Kreuzung)." % digger.info().fee
@@ -156,7 +162,7 @@ static func _hall_step(w: GameWorld, goal: StringName, pile: ScrapPile, furnace:
 					return "Lager-Auktion unter dem Viadukt: Los %d ab %d $ – Fundstücke für euren Verkaufstisch (durch den Durchgang neben dem Scrap Dealer)." % [unit.number, unit.opening]
 		target = pile
 		if goal == &"foundry_corner":
-			if w.bank and w.bank.debt == 0:
+			if w.bank and w.bank.debt == 0 and shops_open:
 				return "Für den Schmelzofen sparen: 150 $ – oder bei der Bank leihen (aus der Halle links die Straße hinunter)."
 			return "Für den Schmelzofen sparen: 150 $."
 		return "Eimer am Schrottberg füllen."
