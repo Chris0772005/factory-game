@@ -11,6 +11,7 @@ const BINDINGS := {
 	&"grab": [{mouse = MOUSE_BUTTON_LEFT}, {key = KEY_E}, {joy = JOY_BUTTON_X}, {axis = JOY_AXIS_TRIGGER_RIGHT, dir = 1.0}],
 	&"throw": [{mouse = MOUSE_BUTTON_RIGHT}, {key = KEY_Q}, {joy = JOY_BUTTON_Y}],
 	&"interact": [{key = KEY_F}, {joy = JOY_BUTTON_B}],
+	&"phone": [{key = KEY_TAB}, {joy = JOY_BUTTON_BACK}],
 	&"cam_left": [{axis = JOY_AXIS_RIGHT_X, dir = -1.0}],
 	&"cam_right": [{axis = JOY_AXIS_RIGHT_X, dir = 1.0}],
 	&"cam_up": [{axis = JOY_AXIS_RIGHT_Y, dir = -1.0}],

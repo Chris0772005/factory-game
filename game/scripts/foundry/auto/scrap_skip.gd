@@ -71,7 +71,7 @@ func haul(share: float) -> int:
 	_changed()
 	world.add_money(pay)
 	world.popup_all(interact_point() + Vector3(0, 0.6, 0), "+%d $ · %d Teile" % [pay, pieces], UITheme.ACCENT)
-	Missions.report(get_tree(), &"scrap_sold", pieces)
+	Missions.report(get_tree(), &"scrap_sold", pieces, false)
 	emptied.emit(pieces, pay)
 	return pay
 

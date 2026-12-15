@@ -23,7 +23,7 @@ func toss_accepts(body: Node3D) -> bool:
 
 func toss_hint(body: Node3D) -> String:
 	if body is ScrapBucket:
-		return "Eimer verkaufen · %d $" % (body as ScrapBucket).worth
+		return "Eimer verkaufen · %d $" % with_rank((body as ScrapBucket).worth)
 	return "Verkaufen"
 
 
@@ -41,7 +41,7 @@ func buy_bucket(bucket: ScrapBucket) -> void:
 	var world := get_tree().get_first_node_in_group(&"world") as GameWorld
 	if world == null or bucket.count - bucket.hot <= 0:
 		return
-	var pay := bucket.worth
+	var pay := with_rank(bucket.worth)
 	# Hot goods stay in the bucket: Kowalski does not touch them.
 	var pieces := bucket.sell_scrap()
 	Missions.report(get_tree(), &"scrap_sold", pieces)
@@ -61,9 +61,16 @@ func buy_kinds(kinds: Array, from := "") -> int:
 			pieces += 1
 	if world == null or pieces == 0:
 		return 0
+	pay = with_rank(pay)
 	Missions.report(get_tree(), &"scrap_sold", pieces)
 	_pay(world, pay, "+%d $ · %d Teile%s" % [pay, pieces, " · %s" % from if from != "" else ""], interact_point())
 	return pay
+
+
+## What Kowalski pays for raw finds worth `pay` at his list price: more with the crew's standing as
+## honest traders (Reputation, Handwerk).
+func with_rank(pay: int) -> int:
+	return roundi(pay * Reputation.dealer_factor(get_tree())) if is_inside_tree() else pay
 
 
 func _pay(world: GameWorld, amount: int, text: String, at: Vector3) -> void:
@@ -91,7 +98,7 @@ func _physics_process(delta: float) -> void:
 		var piece := node as Item
 		if piece == null or piece.is_held() or piece.is_queued_for_deletion() or piece.has_method("value"):
 			continue
-		var price := FoundryRules.raw_price(piece.kind)
+		var price := with_rank(FoundryRules.raw_price(piece.kind))
 		if price <= 0:
 			continue
 		var local := to_local(piece.global_position)

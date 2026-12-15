@@ -24,8 +24,18 @@ const NEAR := 4.0
 ## nobody is cut off at its edge).
 const VIEW := 0.1
 
+## The walkers' node itself is in this group (DealSpot finds it there).
+const ROOT_GROUP := &"town_walkers_root"
+
 var clock := 0.0
+## Figures (by model) who are elsewhere for now: a contact of the phone's deals waits at a meeting
+## place (DealSpot). Their round goes on by the clock, unseen, like a walker at home at night.
+var away := {}
 var _rounds: Array = []
+
+
+func _ready() -> void:
+	add_to_group(ROOT_GROUP)
 var _sync := 0.0
 
 
@@ -45,7 +55,7 @@ func add_round(model: String, colors: Dictionary, stops: Array, offset := 0.0, p
 		var look: Vector3 = stops[i][2] if (stops[i] as Array).size() > 2 else to
 		legs.append([total, wait, walk, from, to, look])
 		total += wait + walk
-	var entry := {legs = legs, total = total, offset = offset, pace = pace, figure = null, side = 0.0, facing = 0.0, home = false}
+	var entry := {legs = legs, total = total, offset = offset, pace = pace, figure = null, side = 0.0, facing = 0.0, home = false, model = model}
 	if DisplayServer.get_name() != "headless":
 		var figure := TownFigure.make(model, colors)
 		add_child(figure)
@@ -119,8 +129,11 @@ func _physics_process(delta: float) -> void:
 			break
 		# Every second one stays at home at night.
 		var home := night and index % 2 == 1
+		var elsewhere := away.has(entry.model)
 		var back := false
-		if home != bool(entry.home) and not _in_view(at):
+		# (Gone to a meeting place: at once, the contact is already standing there.)
+		if (home or elsewhere) != bool(entry.home) and (elsewhere or not _in_view(at)):
+			home = home or elsewhere
 			entry.home = home
 			figure.visible = not home
 			if home:

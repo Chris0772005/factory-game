@@ -72,6 +72,8 @@ func _build_town() -> void:
 		place.position = ScrapHallSet.DINER + Vector3(order[1], 0, ScrapHallSet.COUNTER_Z - 0.3)
 		add_child(place)
 	add_child(Missions.new())
+	# The phone: jobs and deals from the people of the quarter (stage U20).
+	add_child(Deals.new())
 	var fence := FenceCounter.new()
 	fence.position = ScrapHallSet.PAWN + Vector3(0, 0, ScrapHallSet.COUNTER_Z)
 	add_child(fence)

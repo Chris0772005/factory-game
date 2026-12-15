@@ -78,7 +78,8 @@ func _physics_process(_delta: float) -> void:
 			else:
 				_cha_ching()
 			sold.emit(v)
-			Missions.report(get_tree(), &"cast_sold", 1)
+			# (A series piece from the moulding line or one shipped by the machine earns no standing.)
+			Missions.report(get_tree(), &"cast_sold", 1, not ((piece as CastPiece) and (piece as CastPiece).series) and not piece.has_meta(&"shipped"))
 			var guide := get_tree().get_first_node_in_group(&"guides") as Guide
 			if guide:
 				guide.note(&"sold")
