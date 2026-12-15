@@ -293,6 +293,25 @@ def round_rect(hx, hz, r, y=0.0, steps=6):
 
 # ------------------------------------------------------------------ parts
 
+
+def _check_grain(piece, axis):
+    """Warns (on stderr) when a long piece gets a grain axis across its length: `axis` is in piece space,
+    before `m` moves it, so a plank built along x and turned into place still takes (1, 0, 0)."""
+    if not piece.verts:
+        return
+    lo = Vector([min(v.co[i] for v in piece.verts) for i in range(3)])
+    hi = Vector([max(v.co[i] for v in piece.verts) for i in range(3)])
+    ext = sorted(((hi - lo)[i], i) for i in range(3))
+    if ext[2][0] < 2.5 * max(ext[1][0], 1e-6):
+        return
+    a = Vector(axis).normalized()
+    if abs(a[ext[2][1]]) < 0.7:
+        import inspect
+        import sys
+        f = inspect.stack()[2]
+        print("GRAIN across piece: %s:%d axis %s, long side %s" % (f.filename.split("/")[-1], f.lineno,
+            tuple(round(c, 2) for c in a), "xyz"[ext[2][1]]), file=sys.stderr)
+
 class Part:
     """One object of the model: pieces for one material of the game."""
 
@@ -305,6 +324,7 @@ class Part:
         """Appends `piece` (a bmesh, freed here) moved by `m`. Seed 0..1 shifts the scan per piece (random if
         None); `axis` is the wood grain / fibre direction in piece space."""
         m = m if m is not None else Matrix.Identity(4)
+        _check_grain(piece, axis)
         piece.transform(m)
         mesh = bpy.data.meshes.new("_piece")
         piece.to_mesh(mesh)

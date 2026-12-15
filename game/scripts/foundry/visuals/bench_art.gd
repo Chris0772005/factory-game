@@ -42,9 +42,11 @@ func build() -> void:
 
 
 func _frame(_rng: RandomNumberGenerator) -> void:
-	var top_wood := StationKit.wood("bench_top", {base_color = Color("#b38a62"), grain_color = Color("#7a5638"), weathering = 0.12,
-		variation = 0.2, grain_strength = 0.6})
-	var frame_wood := StationKit.wood("bench_frame", {base_color = Color("#8a5f40"), grain_color = Color("#553826"), weathering = 0.25})
+	# Solid timber: a scan without board joints (the planks scan drew a seam every 17 cm).
+	var top_wood := StationKit.wood("bench_top", {scan = "white_oak_veneer", base_color = Color("#b38a62"),
+		grain_color = Color("#7a5638"), weathering = 0.12, variation = 0.2, grain_strength = 0.6})
+	var frame_wood := StationKit.wood("bench_frame", {scan = "white_oak_veneer", base_color = Color("#8a5f40"),
+		grain_color = Color("#553826"), weathering = 0.25})
 	StationModel.add(self, _model, "bench_top", top_wood)
 	StationModel.add(self, _model, "bench_frame", frame_wood)
 

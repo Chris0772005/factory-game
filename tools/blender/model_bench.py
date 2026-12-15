@@ -84,7 +84,7 @@ def peg(part, at, axis):
     K.bevel(pg, 0.0015, 1)
     K.jitter(pg, 0.0005, 120, random.random() * 9)
     axis = Vector(axis)
-    part.add(pg, K.xform(Vector(at) - axis * 0.003, K.basis_y(axis)), seed=random.random(), axis=tuple(axis))
+    part.add(pg, K.xform(Vector(at) - axis * 0.003, K.basis_y(axis)), seed=random.random())
 
 
 def frame():
@@ -93,7 +93,7 @@ def frame():
     for sx in (-1, 1):
         for sz in (-1, 1):
             leg = K.plank((leg_h, LEG, LEG), seed=sx * 3 + sz, warp=0.0006, rough=0.0002, cuts=6, ease=0.006)
-            part.add(leg, K.xform((sx * LEG_X, leg_h / 2, sz * LEG_Z), K.rot_z(math.pi / 2)), seed=random.random())
+            part.add(leg, K.xform((sx * LEG_X, leg_h / 2, sz * LEG_Z), K.rot_z(math.pi / 2)), seed=random.random(), axis=(1, 0, 0))
     apron_y = TOP - 0.13
     for sz in (-1, 1):
         # Long apron: its tenons go right through the legs and stand 6 mm proud, a wedge in each.
@@ -110,9 +110,9 @@ def frame():
     for sx in (-1, 1):
         # End aprons and stretchers run into the legs from the side (blind tenons, pegged).
         ea = K.plank((2 * LEG_Z - LEG, 0.1, 0.03), seed=sx * 11.0, warp=0.001, cuts=12)
-        part.add(ea, K.xform((sx * (LEG_X + 0.024), apron_y, 0), K.rot_y(math.pi / 2)), seed=random.random(), axis=(0, 0, 1))
+        part.add(ea, K.xform((sx * (LEG_X + 0.024), apron_y, 0), K.rot_y(math.pi / 2)), seed=random.random(), axis=(1, 0, 0))
         es = K.plank((2 * LEG_Z - LEG, 0.06, 0.05), seed=sx * 13.0, warp=0.001, cuts=12)
-        part.add(es, K.xform((sx * LEG_X, 0.17, 0), K.rot_y(math.pi / 2)), seed=random.random(), axis=(0, 0, 1))
+        part.add(es, K.xform((sx * LEG_X, 0.17, 0), K.rot_y(math.pi / 2)), seed=random.random(), axis=(1, 0, 0))
         for sz in (-1, 1):
             # (Clear of the long stretcher's tenon end, which comes out of this face at z 0.285..0.335.)
             for y, dz in ((apron_y - 0.02, 0.018), (0.17, 0.035)):
@@ -122,7 +122,7 @@ def frame():
         x = -0.495 + i * 0.11 + random.uniform(-0.003, 0.003)
         sl = K.plank((2 * LEG_Z + 0.05, 0.022, 0.1), seed=20 + i, warp=0.0012, rough=0.0007, split_ends=0.002)
         part.add(sl, K.xform((x, 0.211, random.uniform(-0.006, 0.006)), K.rot_y(math.pi / 2 + math.radians(random.uniform(-0.8, 0.8)))),
-            seed=random.random(), axis=(0, 0, 1))
+            seed=random.random(), axis=(1, 0, 0))
     return part.commit("bench_frame", 35)
 
 

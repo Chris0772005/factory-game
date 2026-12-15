@@ -88,13 +88,13 @@ def frame():
         bm.faces.new(rows[-1])
         K.jitter(bm, 0.0004, 50, random.random() * 9)
         ang = math.atan2(run.y, run.x)
-        part.add(bm, K.xform(centre, K.rot_z(ang)), seed=random.random(), axis=tuple(run))
+        part.add(bm, K.xform(centre, K.rot_z(ang)), seed=random.random(), axis=(1, 0, 0))
     # Picture cord: from two eyes on the top rail up to the hook and back, sagging a little.
     hook = Vector((0, Y + H / 2 + 0.28, 0.012))
     for sx in (-1, 1):
         eye = Vector((sx * 0.45, Y + H / 2 + 0.05, 0.012))
         path = [eye.lerp(hook, t) + Vector((0, -math.sin(math.pi * t) * 0.012, 0)) for t in [k / 12 for k in range(13)]]
-        part.add(K.tube(path, 0.0025, 6), seed=0.9)
+        part.add(K.tube(path, 0.0025, 6), seed=0.9, axis=tuple((hook - eye).normalized()))
         part.add(K.torus(0.008, 0.0018, 12, 5), K.xform(eye, K.rot_x(math.pi / 2) @ K.rot_z(math.pi / 2)), seed=0.9)
     part.commit("board_frame", 40)
     # A forged wall hook the cord hangs from.
