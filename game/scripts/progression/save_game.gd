@@ -46,6 +46,8 @@ static func save(world: GameWorld, level := "") -> void:
 		bank = world.bank.to_save() if world.bank else {},
 		hands = HiredHand.to_save(world.get_tree()),
 		clock = TownClock.to_save(world.get_tree()),
+		reputation = Reputation.save_of(world.get_tree()),
+		deals = Deals.save_of(world.get_tree()),
 		time = Time.get_unix_time_from_system(),
 		rate = _rate(world),
 	}
@@ -56,6 +58,10 @@ static func save(world: GameWorld, level := "") -> void:
 
 static func load_into(world: GameWorld) -> bool:
 	if not is_active() or not FileAccess.file_exists(PATH):
+		if is_active():
+			# A new game: no standing or deals from an earlier session in this process.
+			Reputation.carried = []
+			Deals.carried = {}
 		return false
 	var f := FileAccess.open(PATH, FileAccess.READ)
 	var data = JSON.parse_string(f.get_as_text()) if f else null
@@ -80,6 +86,13 @@ static func load_into(world: GameWorld) -> bool:
 		world.bank.load_save(data.get("bank", {}))
 	HiredHand.load_save(world.get_tree(), data.get("hands", []))
 	TownClock.load_save(world.get_tree(), data.get("clock", {}))
+	Reputation.carried = []
+	var rep_data: Dictionary = data.get("reputation", {}) if typeof(data.get("reputation", {})) == TYPE_DICTIONARY else {}
+	if Reputation.of(world.get_tree()):
+		Reputation.of(world.get_tree()).load_save(rep_data)
+	elif not rep_data.is_empty():
+		Reputation.carried = [float(rep_data.get("trade", 0.0)), float(rep_data.get("street", 0.0))]
+	Deals.load_save(world.get_tree(), data.get("deals", {}))
 	last_away = {time = float(data.get("time", 0.0)), rate = float(data.get("rate", 0.0))}
 	return true
 
@@ -110,3 +123,5 @@ static func reset() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 	HiredHand.pay_roll = []
 	TownClock.last = {}
+	Reputation.carried = []
+	Deals.carried = {}

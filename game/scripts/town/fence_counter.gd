@@ -19,7 +19,13 @@ func night() -> bool:
 
 
 func price(kind: StringName) -> int:
-	return night_price(FoundryRules.black_price(kind), night())
+	return night_price(street_price(get_tree(), FoundryRules.black_price(kind)), night())
+
+
+## `list` dollars as the pawnbroker pays them to a crew of the standing it has on the street
+## (Reputation, Straße).
+static func street_price(tree: SceneTree, list: int) -> int:
+	return roundi(list * Reputation.fence_factor(tree))
 
 
 ## `by_day` dollars at his counter by day are this much at night.
@@ -32,7 +38,7 @@ func mission_stat() -> StringName:
 
 
 func heat_per_piece() -> float:
-	return TownLaw.SALE_HEAT
+	return TownLaw.SALE_HEAT * Reputation.heat_factor(get_tree())
 
 
 func pay_text(pay: int, pieces: int) -> String:
@@ -62,7 +68,7 @@ func toss_accepts(body: Node3D) -> bool:
 
 func toss_hint(body: Node3D) -> String:
 	if TownLaw.weapon_of(body) != &"":
-		return "Waffe unter der Theke verkaufen · %d $%s" % [night_price(TownLaw.weapon_price(body), night()), " (Nachtpreis)" if night() else ""]
+		return "Waffe unter der Theke verkaufen · %d $%s" % [night_price(street_price(get_tree(), TownLaw.weapon_price(body)), night()), " (Nachtpreis)" if night() else ""]
 	return super(body)
 
 
@@ -74,8 +80,8 @@ func toss_place(body: Node3D) -> bool:
 	var world := get_tree().get_first_node_in_group(&"world") as GameWorld
 	if world == null:
 		return false
-	var pay := night_price(TownLaw.weapon_price(body), night()) + OrderBoard.fulfil(world, body, true)
-	_pay_out(world, pay, 1, TownLaw.WEAPON_HEAT)
+	var pay := night_price(street_price(get_tree(), TownLaw.weapon_price(body)), night()) + OrderBoard.fulfil(world, body, true)
+	_pay_out(world, pay, 1, TownLaw.WEAPON_HEAT * Reputation.heat_factor(get_tree()))
 	Missions.report(get_tree(), &"weapon_sold", 1)
 	body.queue_free()
 	return true
