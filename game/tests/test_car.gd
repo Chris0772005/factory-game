@@ -1,0 +1,186 @@
+extends Node
+## Stage U23, headless: the crew's own car. It stands for sale at the kerb; without the money it
+## stays there, with it [F] buys it. [F] at the left door puts the worker at the wheel; the gas
+## drives it forwards, A/D steer, the brake stops it, from standstill it goes backwards. [F] again
+## and the worker stands beside the door, the car rolls out and stands. What goes into the boot is
+## gone from the street (no officer sees it) and comes out again with [F] at the back. Where it
+## stands and what lies in the boot survive the save file.
+
+var _failures := 0
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var world: FoundryLevel = load("res://scenes/scrap_hall.tscn").instantiate()
+	add_child(world)
+	await _frames(10)
+	var me := world.local_player()
+	var car := OwnCar.of(get_tree())
+	_check(me != null and car != null, "the hall has the car for sale")
+	if me == null or car == null:
+		_finish()
+		return
+	var traffic := get_tree().get_first_node_in_group(TownTraffic.GROUP) as TownTraffic
+	if traffic:
+		traffic.free()
+	for cop in get_tree().get_nodes_in_group(PolicePatrol.GROUP):
+		(cop as Node).set_physics_process(false)
+	var walkers := get_tree().get_first_node_in_group(TownWalkers.ROOT_GROUP) as Node
+	if walkers:
+		walkers.set_physics_process(false)
+	var missions := Missions.of(get_tree())
+	missions._wait = [99999.0, 99999.0, 99999.0]
+	var deals := Deals.of(get_tree())
+	if deals:
+		deals._next = 99999.0
+	await _buy(world, me, car)
+	await _drive(world, me, car)
+	await _boot(world, me, car)
+	_save(car)
+	_finish()
+
+
+func _buy(world: FoundryLevel, me: Player, car: OwnCar) -> void:
+	_check(car.global_position.distance_to(OwnCar.SALE_AT) < 0.2 and not car.owned(), "it stands for sale at the kerb of the main street")
+	me._do_teleport(car.door_point(0) + Vector3(0, 0.1, 0))
+	await _frames(3)
+	world.money = 100
+	_check(car.hint(me).contains("fehlen"), "the hint says how much is missing (%s)" % car.hint(me))
+	car.interact(me)
+	_check(not car.owned() and world.money == 100, "without the money it is not sold")
+	world.money = 1000
+	_check(car.hint(me).contains("kaufen"), "with the money [F] buys it")
+	car.interact(me)
+	_check(car.owned() and world.money == 100, "bought for 900 $")
+	_check(car.hint(me).contains("Einsteigen (Fahrer)"), "at the left door one gets in at the wheel")
+
+
+func _drive(world: FoundryLevel, me: Player, car: OwnCar) -> void:
+	me._perform(&"use_start")
+	me._perform(&"use_end")
+	await _frames(2)
+	_check(me.vehicle == car and me.seat == 0 and car.seats[0] == 1, "[F] puts the worker at the wheel")
+	_check(not car.freeze, "the car is driven here (not frozen)")
+	_check(me.global_position.distance_to(car.global_transform * OwnCar.SEATS[0]) < 1.0, "the worker sits in the driver's seat")
+	await _frames(60)
+	var rest_y := car.global_position.y
+	# Out on the open lane of the main street for the drive (nothing parked ahead).
+	car.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(90.0)), Vector3(-24.0, rest_y, ScrapHallSet.TRAFFIC_LANE_Z))
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+	await _frames(20)
+	_check(absf(rest_y) < 0.12, "it stands on its wheels at the height of the street (%.3f m)" % rest_y)
+	var start := car.global_position
+	var nose := car.global_transform.basis.z
+	Input.action_press(&"move_forward")
+	await _frames(130)
+	var speed := car.linear_velocity.dot(car.global_transform.basis.z)
+	var gone := (car.global_position - start).dot(nose)
+	_check(speed > 6.0 and gone > 6.0, "the gas drives it forwards (%.1f m/s after 2 s, %.1f m)" % [speed, gone])
+	_check(me.global_position.distance_to(car.global_transform * OwnCar.SEATS[0]) < 1.0, "the worker rides along in the seat")
+	var heading := atan2(car.global_transform.basis.z.x, car.global_transform.basis.z.z)
+	Input.action_press(&"move_left")
+	await _frames(30)
+	Input.action_release(&"move_left")
+	var turned := angle_difference(heading, atan2(car.global_transform.basis.z.x, car.global_transform.basis.z.z))
+	_check(turned > 0.15, "A steers it round to the left (%.0f°)" % rad_to_deg(turned))
+	_check(car.global_transform.basis.y.dot(Vector3.UP) > 0.9, "and it stays on its wheels")
+	Input.action_release(&"move_forward")
+	Input.action_press(&"move_back")
+	var t := 0
+	while car.linear_velocity.dot(car.global_transform.basis.z) > 0.3 and t < 300:
+		await _frames(1)
+		t += 1
+	_check(t < 200, "S brakes it to a stop (%.1f s)" % (t / 60.0))
+	await _frames(120)
+	var back := car.linear_velocity.dot(car.global_transform.basis.z)
+	_check(back < -1.0 and back > -OwnCar.REVERSE_TOP - 0.5, "held at a stop, S backs it up slowly (%.1f m/s)" % back)
+	Input.action_release(&"move_back")
+	await _frames(90)
+	me._perform(&"use_start")
+	me._perform(&"use_end")
+	await _frames(2)
+	_check(me.vehicle == null and me.seat == -1 and car.seats[0] == 0, "[F] again gets the worker out")
+	_check(me.global_position.distance_to(car.door_point(0)) < 1.2, "beside the driver's door")
+	var waited := 0
+	while not car.freeze and waited < 300:
+		await _frames(1)
+		waited += 1
+	_check(car.freeze and car.sim_peer == 0, "with nobody at the wheel it rolls out and stands (%.1f s)" % (waited / 60.0))
+	_check(absf(car.global_rotation.z) < 0.2 and absf(car.global_rotation.x) < 0.2, "on its wheels")
+
+
+func _boot(world: FoundryLevel, me: Player, car: OwnCar) -> void:
+	var info := FoundryRules.find_info(&"hot_copper")
+	var item := world.spawn_item(&"hot_copper", info.color, info.size, 0.4, car.boot_point() + Vector3(0, 1.0, 0))
+	await _frames(2)
+	me._do_teleport(car.boot_point() + Vector3(0, 0.1, 0))
+	await _frames(2)
+	_check(car.toss_accepts(item), "the boot takes stolen copper")
+	_check(car.toss_place(item), "in it goes")
+	await _frames(2)
+	_check(car.boot.size() == 1 and _items(world, &"hot_copper") == 0, "it is gone from the street: no officer can see it")
+	_check(car.hint(me).contains("herausnehmen"), "at the back [F] takes it out (%s)" % car.hint(me))
+	car.interact(me)
+	await _frames(2)
+	_check(car.boot.is_empty() and me.holding and _items(world, &"hot_copper") == 1, "out it comes, into the worker's hands")
+	me.release()
+	await _frames(2)
+	for i in OwnCar.BOOT_SPACE:
+		var more := world.spawn_item(&"junk_gear", Color.GRAY, Vector3.ONE * 0.2, 0.4, car.boot_point() + Vector3(0, 1.5 + i * 0.3, 0))
+		await _frames(1)
+		car.toss_place(more)
+	var extra := world.spawn_item(&"junk_gear", Color.GRAY, Vector3.ONE * 0.2, 0.4, car.boot_point() + Vector3(0, 3.5, 0))
+	await _frames(1)
+	_check(car.boot.size() == OwnCar.BOOT_SPACE and not car.toss_accepts(extra), "six things fit, then it is full")
+	me._do_teleport(car.door_point(0) + Vector3(0, 0.1, 0))
+	await _frames(2)
+	var hot := world.spawn_item(&"hot_copper", info.color, info.size, 0.4, me.global_position + Vector3(0, 1.0, 0))
+	await _frames(1)
+	me.grab(hot)
+	await _frames(2)
+	_check(car.hint(me).contains("Hände frei"), "with something in the hands one does not get in")
+	car.interact(me)
+	_check(me.vehicle == null, "and nobody gets in")
+	me.release()
+
+
+func _save(car: OwnCar) -> void:
+	var data := OwnCar.save_of(get_tree())
+	var json: Dictionary = JSON.parse_string(JSON.stringify(data))
+	var at := car.global_position
+	car.global_position += Vector3(5, 0, 0)
+	car.boot.clear()
+	OwnCar.load_save(get_tree(), json)
+	_check(car.global_position.distance_to(at) < 0.1 and car.boot.size() == OwnCar.BOOT_SPACE, "where it stands and the boot survive the save file")
+	OwnCar.load_save(get_tree(), {})
+	_check(car.global_position.distance_to(OwnCar.SALE_AT) < 0.2 and car.boot.is_empty(), "a new game puts it back for sale, the boot empty")
+
+
+func _items(world: FoundryLevel, kind: StringName) -> int:
+	var n := 0
+	for node in world.entities.get_children():
+		if node is Item and (node as Item).kind == kind and not node.is_queued_for_deletion():
+			n += 1
+	return n
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+
+
+func _check(cond: bool, label: String) -> void:
+	if cond:
+		print("  ok   ", label)
+	else:
+		_failures += 1
+		print("  FAIL ", label)
+
+
+func _finish() -> void:
+	print("CAR TESTS %s (%d failures)" % ["PASSED" if _failures == 0 else "FAILED", _failures])
+	get_tree().quit(1 if _failures > 0 else 0)

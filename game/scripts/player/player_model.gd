@@ -23,6 +23,15 @@ var grips: Array[Vector3] = []
 ## True when `grips` are two hand positions along one handle, [left, right]
 ## (the sledgehammer) rather than two handles either side of a load.
 var grips_on_handle := false
+## Sitting in a car (stage U23). The player puts the model's origin under the seat so that the hips,
+## sunk by SEAT_DROP, rest on the cushion; the back leans into the seat, both feet go by `seat_feet`
+## (model space, m: up and forward) onto the floor of the footwell, and the hands onto `seat_hands`
+## (left, right: the wheel) or, without, onto the thighs.
+var seated := false
+var seat_feet := Vector3.ZERO
+var seat_hands: Array[Vector3] = []
+const SEAT_DROP := 0.1
+const SEAT_LEAN := -0.3
 ## True while the worker works at something with the bare hands (digging in the heap): the hands
 ## go at what is in front, one after the other. Set by Player at physics rate.
 var working := false
@@ -258,6 +267,11 @@ func squash(amount: float) -> void:
 		_dip_to((1.0 - clampf(amount, 0.6, 1.0)) * 0.4)
 
 
+## Height of the hips above the model's origin when standing (m).
+func hips_height() -> float:
+	return _back[0].y if not _back.is_empty() else 0.95
+
+
 ## Plays one of the short ACTIONS.
 func play_action(action: StringName) -> void:
 	if _frozen or _tree == null or not ACTIONS.has(action):
@@ -325,6 +339,9 @@ func animate(delta: float, velocity: Vector3, on_floor: bool, holding: bool, han
 	_update_hands(delta, holding, hand_target)
 	_update_body(delta, planar)
 	_update_look(delta, holding, hand_target)
+	if seated:
+		_sit()
+		return
 	_update_steps(on_floor)
 
 
@@ -560,6 +577,29 @@ func _update_body(delta: float, planar: float) -> void:
 	_rig.hips_offset = to_skel * Vector3(0.0, -dip, -dip * SQUAT_BACK)
 	var foot: Vector3 = _act.get("foot", Vector3.ZERO)
 	_rig.right_foot_offset = to_skel * foot
+	_rig.left_foot_offset = Vector3.ZERO
+
+
+## In the seat: overrides what walking and working set this frame.
+func _sit() -> void:
+	_tilt.rotation = Vector3.ZERO
+	_tilt.position = Vector3.ZERO
+	var to_skel_b := _skeleton.global_transform.basis.inverse() * global_transform.basis
+	_rig.hips_offset = to_skel_b * Vector3(0.0, -SEAT_DROP, 0.0)
+	_rig.hinge = SEAT_LEAN
+	# The shoulders round forward a little towards the wheel.
+	_rig.bend = Vector3(0.12, 0.0, 0.0)
+	_rig.left_foot_offset = to_skel_b * seat_feet
+	_rig.right_foot_offset = to_skel_b * (seat_feet + Vector3(0.0, 0.0, 0.04))
+	var hips_y := _back[0].y - SEAT_DROP
+	var hands: Array[Vector3] = seat_hands
+	if hands.size() != 2:
+		hands = [Vector3(0.14, hips_y + 0.12, 0.3), Vector3(-0.14, hips_y + 0.12, 0.3)]
+	var to_skel := _skeleton.global_transform.affine_inverse() * global_transform
+	_rig.left_target = to_skel * hands[0]
+	_rig.right_target = to_skel * hands[1]
+	_rig.reach_left = 1.0
+	_rig.reach_right = 1.0
 
 
 func _update_look(delta: float, holding: bool, hand_target: Vector3) -> void:

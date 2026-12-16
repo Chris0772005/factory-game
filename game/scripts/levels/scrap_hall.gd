@@ -75,6 +75,8 @@ func _build_town() -> void:
 	# The phone: jobs and deals from the people of the quarter (stage U20).
 	add_child(Deals.new())
 	_build_theft()
+	# The crew's own car, for sale at the kerb until bought (stage U23).
+	add_child(OwnCar.new())
 	var fence := FenceCounter.new()
 	fence.position = ScrapHallSet.PAWN + Vector3(0, 0, ScrapHallSet.COUNTER_Z)
 	add_child(fence)
