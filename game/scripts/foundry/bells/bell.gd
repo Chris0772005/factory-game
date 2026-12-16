@@ -5,9 +5,10 @@ extends Item
 ## with the hammer or when it lands hard, swaying a little. Heavy: carry it
 ## together or with the chain hoist. Sold at the sell crate like any casting.
 
-## Base price of a pure, "Gut" bronze bell with a 0.35 m mouth (before the
-## alloy): about four garage castings, for about four times the metal.
-const BASE_VALUE := 110
+## A bell pays by its metal like a plain casting (FoundryRules.price_per_litre), times this for the
+## extra work (profile, strickle, clay mould), times its tone: a muddy bell pays less than plain
+## castings of the same metal, a pure one far more.
+const PREMIUM := 1.0
 const COOL_TIME := 12.0
 ## Bells this big (the Kaiserglocke) do not fit a sell crate: F at the bell
 ## hands it over to the cathedral's low loader instead.
@@ -26,6 +27,8 @@ var _player: AudioStreamPlayer3D
 var _sway := 0.0
 var _pivot: Node3D
 var _last_ring := -10.0
+## Metal in the bell (litres), worked out on the first value() call.
+var _litres := -1.0
 
 
 static func from_data(data: Dictionary) -> Bell:
@@ -118,10 +121,11 @@ func purity() -> float:
 
 
 func value() -> int:
-	var size := pow(mouth_radius / 0.35, 2.0)
+	if _litres < 0.0:
+		_litres = profile.litres(mouth_radius) if profile else 0.0
 	var alloy_mult: float = Alloys.TABLE.get(alloy, {}).get("value_mult", 1.0)
 	var tone := lerpf(0.4, 1.6, purity())
-	return maxi(10, roundi(BASE_VALUE * size * alloy_mult * tone * FoundryRules.grade(quality).mult))
+	return maxi(10, roundi(_litres * FoundryRules.price_per_litre() * PREMIUM * alloy_mult * tone * FoundryRules.grade(quality).mult))
 
 
 func is_great() -> bool:

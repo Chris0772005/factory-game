@@ -124,7 +124,7 @@ func _run() -> void:
 			pose = PlayerModel.panic_pose(), alloy = &"bronze"})
 		var base_value: int = statue.value()
 		await _frames(60)
-		_check(world.money == money_before + base_value + 350, "statue sold with the order bonus (+%d $)" % (world.money - money_before))
+		_check(world.money == money_before + base_value + int(OrderBoard.template(&"bronze_buddy").reward), "statue sold with the order bonus (+%d $)" % (world.money - money_before))
 		_check(board.slots[0] == &"", "fulfilled order leaves its slot")
 		# Garage upgrades: tier 1 on sale here, the gate tree adds a cavity.
 	_check(world.upgrade_tier() == 1, "garage sells tier-1 upgrades")
