@@ -2,7 +2,7 @@
 tubes: modelled in Blender. The shaft, its hoops, wind box, rivets and plates stay as the game builds them
 (MachineDetail lines up with those radii).
 
-Storyboard (stage U25, decided by Claude on the user's standing instruction of 15.12.2026; a cupola as it stood
+Storyboard (stage U26, decided by Claude on the user's standing instruction of 15.12.2026; a cupola as it stood
 in small iron foundries, compared with the furnaces and casting machines of Blacksmith Master and Forge
 Industry): the shaft stands on four rolled H-beam columns with base plates and a ring girder; the
 bottom is two drop doors on hinges, held shut by a prop with a screw jack; at the charging floor a riveted

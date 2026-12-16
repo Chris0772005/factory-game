@@ -84,6 +84,12 @@ var _road: AudioStreamPlayer3D
 var _lamps: Array = []
 var _beam: SpotLight3D
 var _was_running := false
+## A trip into town (CarTrip, stage U25): seconds into it (negative: at home), where it started, the
+## collision it had, and the screen of a worker in it on this peer.
+var trip := -1.0
+var _trip_from := Transform3D()
+var _trip_layers := Vector2i.ZERO
+var _trip_screen: CarTrip.Screen
 
 
 static func of(tree: SceneTree) -> OwnCar:
@@ -121,6 +127,7 @@ func _ready() -> void:
 ## Art checks: `--car=drive` buys the car and puts the player at the wheel (the view through the
 ## windscreen), `--car=look` a stand-in worker at the wheel and a stolen cable in the open boot for
 ## a look from outside (with `--at=x,z --yaw=`), `--car=lane` either on the open lane of the street.
+## `_gate` puts it in front of the boom to town (stage U25), `drive_gate_trip` also sets off on the trip.
 func _demo(what: String) -> void:
 	await get_tree().create_timer(1.0).timeout
 	var world := get_tree().get_first_node_in_group(&"world") as GameWorld
@@ -131,6 +138,10 @@ func _demo(what: String) -> void:
 	var on_lane := what.contains("lane")
 	if on_lane:
 		global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(SALE_YAW)), Vector3(-6.0, 0.0, ScrapHallSet.TRAFFIC_LANE_Z))
+		_goal = global_transform
+		reset_physics_interpolation()
+	if what.contains("gate"):
+		global_transform = Transform3D(Basis.IDENTITY, CarTrip.GATE + Vector3(0, 0.0, -8.0))
 		_goal = global_transform
 		reset_physics_interpolation()
 	if what.begins_with("drive"):
@@ -147,6 +158,13 @@ func _demo(what: String) -> void:
 			for i in 5:
 				await get_tree().physics_frame
 			interact(me)
+			if what.contains("trip"):
+				# Something to sell in town: two restored finds and copper pipe.
+				for k in [&"fine_trophy", &"fine_kettle", &"scrap_pipe", &"scrap_pipe"]:
+					boot.append(k)
+				await get_tree().create_timer(1.0).timeout
+				if Network.is_sim_authority():
+					_send_trip_start()
 	elif what.begins_with("look"):
 		_dummy = PlayerModel.new()
 		_dummy.hat = false
@@ -351,6 +369,10 @@ func hint(player: Node) -> String:
 	if p == null:
 		return ""
 	if p.vehicle == self:
+		if trip >= 0.0:
+			return "Unterwegs in die Stadt"
+		if p.seat == 0 and global_position.distance_to(CarTrip.GATE) < 22.0:
+			return "Zur Schranke fahren: Fahrt in die Stadt – der Kofferraum wird dort verkauft"
 		if p.seat == 0:
 			return "[F] Aussteigen · W/S Gas und Bremse · A/D lenken · Leertaste Handbremse"
 		return "[F] Aussteigen"
@@ -385,6 +407,8 @@ func interact(player: Node) -> void:
 	if p.vehicle == self:
 		leave(p)
 		return
+	if trip >= 0.0:
+		return
 	var spot := _spot(p)
 	if spot < 0:
 		return
@@ -412,7 +436,7 @@ func interact(player: Node) -> void:
 
 ## Host: `p` gets out of the car.
 func leave(p: Player) -> void:
-	if not Network.is_sim_authority():
+	if not Network.is_sim_authority() or trip >= 0.0:
 		return
 	var seat := seat_of(p.peer_id)
 	if seat < 0:
@@ -438,7 +462,7 @@ func toss_accepts(body: Node3D) -> bool:
 	var item := body as Item
 	# Only what the scrap knows can be laid out again (FoundryRules: finds, junk, hot goods).
 	return item != null and owned() and boot.size() < BOOT_SPACE and not (body is ScrapBucket) \
-		and not FoundryRules.find_info(item.kind).is_empty()
+		and not FoundryRules.find_info(item.kind).is_empty() and trip < 0.0
 
 
 func toss_point() -> Vector3:
@@ -533,6 +557,9 @@ func send_to(id: int) -> void:
 	for k in boot:
 		kinds.append(String(k))
 	_seats_sync.rpc_id(id, seats, sim_peer, kinds, global_transform)
+	if trip >= 0.0:
+		# Away in town right now: the newcomer sees it gone too.
+		_trip_start.rpc_id(id, _trip_from, trip)
 
 
 func _apply_sim() -> void:
@@ -577,8 +604,12 @@ var _asked_rest := false
 # --- Every frame ------------------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
+	if trip >= 0.0:
+		_trip_tick(delta)
+		return
 	if Network.is_sim_authority():
 		_check_seats()
+		_check_trip()
 	_keep_seated()
 	var mine := sim_peer != 0 and sim_peer == _me(self)
 	if mine:
@@ -609,6 +640,122 @@ func _physics_process(delta: float) -> void:
 		for i in 2:
 			_wheels[i].steering = _steer
 	_update_art(delta)
+
+
+# --- A trip into town (CarTrip) -------------------------------------------------------
+
+## Host: somebody drove up to the eastern boom: off into town.
+func _check_trip() -> void:
+	if not owned() or seats[0] == 0:
+		return
+	var to := global_position - CarTrip.GATE
+	to.y = 0.0
+	# Rolling towards the gate, not just standing there with someone getting in.
+	var v := linear_velocity if not freeze else _goal_v
+	if to.length() < CarTrip.REACH and global_basis.z.dot(Vector3.BACK) > 0.5 and v.dot(global_basis.z) > 1.0:
+		_send_trip_start()
+
+
+## Host: off it goes, on every peer.
+func _send_trip_start() -> void:
+	if Network.is_online():
+		_trip_start.rpc(global_transform, 0.0)
+	else:
+		_trip_start(global_transform, 0.0)
+
+
+## Every peer: the trip begins (the car rolls through the gate on its own; nobody steers it).
+@rpc("authority", "call_local", "reliable")
+func _trip_start(from: Transform3D, elapsed: float) -> void:
+	trip = elapsed
+	_trip_from = from
+	freeze = true
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	if _trip_layers == Vector2i.ZERO:
+		_trip_layers = Vector2i(collision_layer, collision_mask)
+	collision_layer = 0
+	collision_mask = 0
+	var me := _player(_me(self))
+	if me != null and me.vehicle == self and _trip_screen == null and StationKit.visual():
+		_trip_screen = CarTrip.Screen.new()
+		add_child(_trip_screen)
+
+
+func _trip_tick(delta: float) -> void:
+	trip += delta
+	var pose := CarTrip.pose(_trip_from, trip)
+	global_transform = pose[0]
+	_goal = global_transform
+	_goal_v = Vector3.ZERO
+	var seen: bool = pose[1]
+	# The whole car (wheels and headlight beam hang outside the body art); the screen is a
+	# CanvasLayer and stays.
+	visible = seen
+	for i in 2:
+		var p := _player(seats[i])
+		if p:
+			p.visible = seen
+	_keep_seated()
+	if _trip_screen:
+		_trip_screen.progress(trip / CarTrip.TIME)
+	_update_art(delta)
+	if trip >= CarTrip.TIME and Network.is_sim_authority():
+		_trip_home()
+
+
+## Host: back from town: what lay in the boot is sold (CarTrip.sell), the money paid, the boot empty.
+func _trip_home() -> void:
+	_check_seats()
+	var sale := CarTrip.sell(boot, randf())
+	var world := get_tree().get_first_node_in_group(&"world") as GameWorld
+	if world:
+		var total: int = sale.total
+		world.add_money(total if total >= 0 else -mini(-total, world.money))
+		var counts: Dictionary = sale.counts
+		if not boot.is_empty():
+			# (An empty trip earns nothing: no reputation for driving round in circles.)
+			Missions.report(get_tree(), &"trip", 1)
+		if int(counts.antique) > 0:
+			Missions.report(get_tree(), &"antique_sold", int(counts.antique))
+		if int(counts.wholesale) > 0:
+			Missions.report(get_tree(), &"scrap_sold", int(counts.wholesale))
+		if int(counts.fence) > 0:
+			Missions.report(get_tree(), &"hot_sold", int(counts.fence))
+	var at := Transform3D(Basis(Vector3.UP, PI), CarTrip.BACK + Vector3(0, _trip_from.origin.y, 0))
+	var lines := PackedStringArray(sale.lines)
+	if Network.is_online():
+		_trip_end.rpc(lines, int(sale.total), at)
+	else:
+		_trip_end(lines, int(sale.total), at)
+	boot.clear()
+	_send_seats(seats, sim_peer, at)
+	_save_now()
+
+
+## Every peer: the car is back inside the gate, facing into the quarter, standing; the driver drives on.
+@rpc("authority", "call_local", "reliable")
+func _trip_end(lines: PackedStringArray, total: int, at: Transform3D) -> void:
+	trip = -1.0
+	global_transform = at
+	_goal = at
+	reset_physics_interpolation()
+	if _trip_layers != Vector2i.ZERO:
+		collision_layer = _trip_layers.x
+		collision_mask = _trip_layers.y
+	visible = true
+	for i in 2:
+		var p := _player(seats[i])
+		if p:
+			p.visible = true
+	_apply_sim()
+	if _trip_screen:
+		_trip_screen.result(lines, total)
+		_trip_screen = null
+	var world := get_tree().get_first_node_in_group(&"world") as GameWorld
+	if world and Network.is_sim_authority():
+		world.popup_all(at.origin + Vector3(0, 1.8, 0), "Zurück aus der Stadt · %s%d $" % ["+" if total >= 0 else "", total],
+			UITheme.GOOD if total > 0 else UITheme.BAD)
 
 
 ## Every peer: who holds a seat sits in it (also one whose worker arrived after the seats did), who
@@ -700,7 +847,7 @@ func _drive(delta: float) -> void:
 func _update_art(delta: float) -> void:
 	if _dummy:
 		_dummy.animate(delta, Vector3.ZERO, true, false, _dummy.global_position)
-	var running := seats[0] != 0 or _dummy != null
+	var running := (seats[0] != 0 or _dummy != null) and visible
 	if _engine:
 		if running and not _was_running:
 			_engine.play()
@@ -755,6 +902,9 @@ func _fx(what: StringName) -> void:
 
 func to_save() -> Dictionary:
 	var t := global_transform
+	if trip >= 0.0:
+		# Saved while in town: it is back at the gate.
+		t = Transform3D(Basis(Vector3.UP, PI), CarTrip.BACK)
 	return {at = [t.origin.x, t.origin.y, t.origin.z], yaw = atan2(t.basis.z.x, t.basis.z.z), boot = boot.map(func(k: StringName) -> String: return String(k))}
 
 

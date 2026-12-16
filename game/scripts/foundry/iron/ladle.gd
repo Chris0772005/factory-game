@@ -26,7 +26,7 @@ const COOL_RATE := 0.006
 const MELT_RADIUS := 0.44
 ## Handwheel position (ladle space): on a shaft back from the gearbox.
 const WHEEL := Vector3(RADIUS + 0.24, PIVOT, -0.95)
-## Bail, gearbox, trunnions and handwheel, made in Blender (tools/blender/ladle.py, stage U25).
+## Bail, gearbox, trunnions and handwheel, made in Blender (tools/blender/ladle.py, stage U26).
 const MODEL := "res://assets/models/machinery/ladle.glb"
 ## The bail's top bar; the yoke above it holds the pin the crane hook runs under.
 const YOKE := 1.25
