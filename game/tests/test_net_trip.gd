@@ -77,6 +77,8 @@ func _client(car: OwnCar) -> void:
 	var off := await _until(func() -> bool: return car.trip >= 0.0, 20.0)
 	Input.action_release(&"move_forward")
 	_check(off, "client: up to the boom, off into town")
+	if not off:
+		print("[client] car at %s, speed %.2f, facing %s, seats %s, sim %d" % [car.global_position, car.linear_velocity.length(), car.global_basis.z, car.seats, car.sim_peer])
 	await _frames(int((CarTrip.ROLL + 1.0) * 60.0))
 	_check(not me.visible and me.vehicle == car, "client: gone through the gate, in the car")
 	_check(await _until(func() -> bool: return car.trip < 0.0, CarTrip.TIME + 8.0), "client: back")

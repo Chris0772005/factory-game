@@ -707,7 +707,8 @@ func _trip_tick(delta: float) -> void:
 ## Host: back from town: what lay in the boot is sold (CarTrip.sell), the money paid, the boot empty.
 func _trip_home() -> void:
 	_check_seats()
-	var sale := CarTrip.sell(boot, randf())
+	var deals := Deals.of(get_tree())
+	var sale := CarTrip.sell(boot, randf(), deals.deliver_town.bind(CarTrip.BACK) if deals else Callable())
 	var world := get_tree().get_first_node_in_group(&"world") as GameWorld
 	if world:
 		var total: int = sale.total
@@ -724,10 +725,12 @@ func _trip_home() -> void:
 			Missions.report(get_tree(), &"hot_sold", int(counts.fence))
 	var at := Transform3D(Basis(Vector3.UP, PI), CarTrip.BACK + Vector3(0, _trip_from.origin.y, 0))
 	var lines := PackedStringArray(sale.lines)
+	# (What the customers paid is in the money already; the screen shows the whole trip.)
+	var shown := int(sale.total) + int(sale.paid)
 	if Network.is_online():
-		_trip_end.rpc(lines, int(sale.total), at)
+		_trip_end.rpc(lines, shown, at)
 	else:
-		_trip_end(lines, int(sale.total), at)
+		_trip_end(lines, shown, at)
 	boot.clear()
 	_send_seats(seats, sim_peer, at)
 	_save_now()
