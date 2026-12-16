@@ -17,7 +17,7 @@ const SIZE := Vector2(2.0, 0.94)
 const COLS := 4
 const ROWS := 2
 const USE_RANGE := 2.8
-## What a customer pays: so many times the dealer's price for a find, so many times a casting's value.
+## What a customer pays: so many times the list value of a find, so many times a casting's value.
 const FIND_FACTOR := 2.5
 const CAST_FACTOR := 1.3
 ## A customer looks at the table this long before buying (s); what is said stays up this long.

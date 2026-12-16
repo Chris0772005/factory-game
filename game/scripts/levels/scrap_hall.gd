@@ -44,6 +44,8 @@ func build_stations() -> void:
 	var heap := ScrapMountain.new()
 	heap.position = Vector3(-1.2, 0, -2.0)
 	add_child(heap)
+	if not attract_mode:
+		_face_heap.call_deferred(heap)
 	var shop := ScrapShop.new()
 	# The bin stands at the dealer's counter across the street, open side to the hall.
 	shop.position = Vector3(3.0, 0, 8.12 + ScrapHallSet.SHOP_Z + 0.4)
@@ -728,6 +730,36 @@ func spawn_items() -> void:
 
 func hammer_spot() -> Vector3:
 	return Vector3(7.8, 0.1, 0.9)
+
+
+## Whoever comes into the hall looks at the scrap mountain first, the thing to do (the first
+## minutes, CLAUDE.md priority 1): the worker stands at SPAWN and would otherwise face the empty floor.
+## Art checks that set the view (`--yaw=`, `--at=`) keep theirs.
+func _face_heap(heap: ScrapMountain) -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--yaw=") or arg.begins_with("--at=") or arg.begins_with("--pitch="):
+			return
+	var me := local_player()
+	for i in 300:
+		if me or not is_inside_tree():
+			break
+		await get_tree().physics_frame
+		me = local_player()
+	if me == null or me._camera_rig == null or not is_instance_valid(heap):
+		return
+	await get_tree().physics_frame
+	if not is_inside_tree() or not is_instance_valid(me) or not is_instance_valid(heap) or me._camera_rig == null:
+		return
+	if me.global_position.distance_to(SPAWN) > 4.0:
+		return
+	var look := heap._heap_centre() + Vector3(0, 1.2, 0) - me.eye_position()
+	me._camera_rig.yaw = atan2(look.x, look.z) - PI
+	var rig := me._camera_rig
+	if rig.first_person:
+		rig.pitch = clampf(asin(look.normalized().y), deg_to_rad(-20.0), 0.0)
+	# (At once, not swung round in front of the player's eyes.)
+	me._camera_rig._view_yaw = me._camera_rig.yaw
+	me._camera_rig._view_pitch = me._camera_rig.pitch
 
 
 func spawn_position(index: int) -> Vector3:

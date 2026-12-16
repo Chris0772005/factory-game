@@ -67,10 +67,22 @@ func buy_kinds(kinds: Array, from := "") -> int:
 	return pay
 
 
-## What Kowalski pays for raw finds worth `pay` at his list price: more with the crew's standing as
-## honest traders (Reputation, Handwerk).
+## Kowalski pays scrap price: this share of the list value (FoundryRules.raw_price) of raw finds.
+## Collectors, the post, the markets in town and the deals pay the full list value, and a casting
+## pays far more: digging alone must not beat the foundry (tests/test_pacing).
+const SCRAP_SHARE := 0.4
+
+
+## What Kowalski pays for raw finds of list value `list`, before the crew's standing (at least 1 $
+## for anything worth something: a single bolt in the bin is still bought).
+static func scrap_pay(list: int) -> int:
+	return maxi(1, roundi(list * SCRAP_SHARE)) if list > 0 else 0
+
+
+## What Kowalski pays for raw finds of list value `pay`: scrap price, more with the crew's standing
+## as honest traders (Reputation, Handwerk).
 func with_rank(pay: int) -> int:
-	return roundi(pay * Reputation.dealer_factor(get_tree())) if is_inside_tree() else pay
+	return roundi(scrap_pay(pay) * Reputation.dealer_factor(get_tree())) if is_inside_tree() else scrap_pay(pay)
 
 
 func _pay(world: GameWorld, amount: int, text: String, at: Vector3) -> void:

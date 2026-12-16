@@ -106,7 +106,7 @@ func interact_point() -> Vector3:
 func hint(_player: Node) -> String:
 	match state:
 		State.EMPTY:
-			return "Leerer Formkasten – an der Werkbank ein Modell zeichnen"
+			return "Leerer Formkasten – an der Modellbank ein Modell zeichnen"
 		State.PATTERNED:
 			return "[F halten] Sand stampfen (%d/%d)" % [_rams, RAMS_NEEDED]
 		State.RAMMED:

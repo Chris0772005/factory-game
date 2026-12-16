@@ -42,6 +42,7 @@ func _run() -> void:
 	await _boot(world, me, car)
 	_save(car)
 	await _trip(world, me, car)
+	_orders(world)
 	_finish()
 
 
@@ -202,6 +203,55 @@ func _trip(world: FoundryLevel, me: Player, car: OwnCar) -> void:
 	_check(me.vehicle == car and me.seat == 0 and me.visible and not car.freeze, "the driver drives on")
 	await _frames(30)
 	_check(car.trip < 0.0, "and it does not set off again at once")
+
+
+## Customers in town (stage U26): orders on the phone that the car trip delivers.
+func _orders(world: FoundryLevel) -> void:
+	var deals := Deals.of(get_tree())
+	_check(deals.writers().has(&"ohlsen"), "with a car, the shipyard in town writes")
+	var deliver := deals.deliver_town.bind(CarTrip.BACK)
+	var o := deals.write(&"ohlsen")
+	o.kind = &"scrap_pipe"
+	o.count = 4
+	o.pay = deals.pay_for(&"ohlsen", &"scrap_pipe", 4, false)
+	deals._answer(int(o.id), true)
+	_check(int(o.pay) > roundi(FoundryRules.raw_price(&"scrap_pipe") * CarTrip.WHOLESALE) * 4, "the shipyard pays more than the wholesaler (%d $)" % int(o.pay))
+	var money := world.money
+	var part := CarTrip.sell([&"scrap_pipe", &"scrap_pipe", &"fine_trophy"], 0.9, deliver)
+	_check(int(o.done) == 2 and int(o.state) == Deals.State.ACTIVE and int(part.paid) == 0 and world.money == money,
+		"two pipes of four: the order waits for the rest")
+	_check(int(part.counts.wholesale) == 0 and int(part.counts.antique) == 1, "nothing ordered goes to the wholesaler, the trophy to the antiques market")
+	var full := CarTrip.sell([&"scrap_pipe", &"scrap_pipe", &"scrap_pipe"], 0.9, deliver)
+	_check(int(o.state) == Deals.State.DONE and int(full.paid) == int(o.pay) and world.money - money == int(o.pay),
+		"the rest on the next trip: done and paid (+%d $)" % (world.money - money))
+	_check(int(full.counts.wholesale) == 1, "the extra pipe goes to the wholesaler")
+	var h := deals.write(&"hollaender")
+	var b := deals.write(&"brandt")
+	_check(not h.is_empty() and not b.is_empty(), "several customers in town at once")
+	h.kind = &"hot_copper"
+	h.count = 2
+	h.pay = deals.pay_for(&"hollaender", &"hot_copper", 2, false)
+	_check(int(h.pay) > roundi(FoundryRules.black_price(&"hot_copper") * CarTrip.FENCE) * 2, "the buyer at the harbour pays more than the fence (%d $)" % int(h.pay))
+	deals._answer(int(h.id), true)
+	var caught := CarTrip.sell([&"hot_copper", &"hot_copper"], 0.05, deliver)
+	_check(caught.seized and int(h.done) == 0 and int(h.state) == Deals.State.ACTIVE, "a check at the bridge: the buyer at the harbour gets nothing")
+	var got := CarTrip.sell([&"hot_copper", &"hot_copper"], 0.9, deliver)
+	_check(int(h.state) == Deals.State.DONE and int(got.counts.fence) == 0, "without a check the order is delivered")
+	_check(deals.spot_node(&"town") == null, "no meeting place stands in the quarter for the town")
+	# The whole way at the car's return: the order paid once, the markets the rest, the sum on the screen.
+	b.kind = &"fine_kettle"
+	b.count = 1
+	b.pay = deals.pay_for(&"brandt", &"fine_kettle", 1, false)
+	deals._answer(int(b.id), true)
+	var car := OwnCar.of(get_tree())
+	car.boot.assign([&"fine_kettle", &"junk_gear"])
+	money = world.money
+	var market := roundi(FoundryRules.raw_price(&"junk_gear") * CarTrip.WHOLESALE)
+	car._trip_from = car.global_transform
+	car._trip_home()
+	_check(int(b.state) == Deals.State.DONE and world.money - money == int(b.pay) + market,
+		"back from town: the antiquarian's order and the wholesaler, paid once (+%d $, expected %d $)" % [world.money - money, int(b.pay) + market])
+	_check(car.boot.is_empty(), "and the boot is empty")
 
 
 func _until(cond: Callable, timeout_s: float) -> bool:

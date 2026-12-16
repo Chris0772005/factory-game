@@ -215,7 +215,7 @@ func _running(world: FoundryLevel, me: Player, runner: HiredHand, bucket: ScrapB
 	bucket.add(&"scrap_kettle")
 	bucket.add(&"hot_plates")
 	var money := world.money
-	var worth := 2 + 3 + 1 + 2 + 1 + 2 + 2
+	var worth := ScrapShop.scrap_pay(2 + 3 + 1 + 2 + 1 + 2 + 2)
 	await _until(func() -> bool: return runner.carrying, 20.0)
 	_check(runner.carrying and runner.loaded == 8 and bucket.count == 1 and bucket.hot == 1, "he takes the load out of the bucket; the hot goods stay in it")
 	await _until(func() -> bool: return stall.goods().size() == 1, 25.0)
@@ -248,7 +248,7 @@ func _running(world: FoundryLevel, me: Player, runner: HiredHand, bucket: ScrapB
 	money = world.money
 	runner.interact(me)
 	runner.interact(me)
-	_check(runner.state == HiredHand.State.LEAVING and world.money == money + 2 + 3 + 1 + 2 + 1 + 3 + 2 + 1 and not runner.carrying,
+	_check(runner.state == HiredHand.State.LEAVING and world.money == money + ScrapShop.scrap_pay(2 + 3 + 1 + 2 + 1 + 3 + 2 + 1) and not runner.carrying,
 		"sent home with a load: the crew gets the dealer's price for it")
 	bucket.empty()
 

@@ -49,5 +49,5 @@ sledge_hammer.glb, scrap_bucket.glb, water_bucket.glb, weapon_bench.glb, sealed_
 (stage U19) are own work as well, built in Blender by tools/blender/sledge_hammer.py, buckets.py,
 weapon_bench.py and sealed_crate.py.
 
-conveyor.glb, blower.glb (stage U22), cupola.glb and ladle.glb (stage U26) are own work as well, built in Blender
+conveyor.glb, blower.glb (stage U22), cupola.glb and ladle.glb (stage U27) are own work as well, built in Blender
 by tools/blender/conveyor.py, blower.py, cupola.py and ladle.py.

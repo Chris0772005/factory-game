@@ -436,8 +436,11 @@ func _message_card(deals: Deals, o: Dictionary) -> Control:
 	_fact(facts, "WO", String(Deals.SPOTS.get(o.spot, {}).get("name", "?")), UITheme.PAPER)
 	if live:
 		_when_labels[int(o.id)] = _fact(facts, "WANN", _when(deals, o), UITheme.ACCENT if state == Deals.State.ACTIVE else UITheme.PAPER)
+	var town := bool(Deals.SPOTS.get(o.spot, {}).get("town", false))
+	if town and live:
+		_fact(facts, "WIE", "In den Kofferraum legen, durch die Schranke fahren", UITheme.PAPER)
 	if int(c.get("ladder", 0)) == Reputation.STREET and live:
-		_fact(facts, "RISIKO", "Streife darf es nicht sehen", UITheme.BAD)
+		_fact(facts, "RISIKO", "Kontrolle an der Brücke (1 von 5)" if town else "Streife darf es nicht sehen", UITheme.BAD)
 	if state == Deals.State.OFFER:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override(&"separation", 10)
@@ -522,8 +525,14 @@ func _standing() -> void:
 		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(name_l)
 		var open := rep.rank(int(c.ladder)) >= int(c.rank)
-		var state := _label(17, UITheme.GOOD if open else UITheme.MUTED, 600)
-		state.text = "schreibt dir" if open else "ab Rang %d %s" % [int(c.rank) + 1, Reputation.LADDERS[int(c.ladder)].name]
+		# Customers in town (stage U26) write only once the crew has a car.
+		var car := OwnCar.of(get_tree())
+		var carless := bool(c.get("car", false)) and (car == null or not car.owned())
+		var state := _label(17, UITheme.GOOD if open and not carless else UITheme.MUTED, 600)
+		if open and carless:
+			state.text = "schreibt, sobald ihr ein Auto habt"
+		else:
+			state.text = "schreibt dir" if open else "ab Rang %d %s" % [int(c.rank) + 1, Reputation.LADDERS[int(c.ladder)].name]
 		row.add_child(state)
 		_list.add_child(row)
 

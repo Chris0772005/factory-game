@@ -2,7 +2,7 @@
 torus: modelled in Blender. The shell and its lining stay lathes in the game (the pouring lip is bent there, and
 MachineDetail puts its rivets on those radii).
 
-Storyboard (stage U26, decided by Claude on the user's standing instruction of 15.12.2026; a geared teeming
+Storyboard (stage U27, decided by Claude on the user's standing instruction of 15.12.2026; a geared teeming
 ladle as small iron foundries hung them on the crane, compared with the ladles of Blacksmith Master and Forge
 Industry): the bail is forged flat bar, bent in one piece from bearing to bearing, with a yoke of two cheek
 plates at the top and a pin the crane hook runs under; each trunnion is a cast pin on a flange, bolted to the

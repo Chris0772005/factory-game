@@ -31,6 +31,9 @@ func _run() -> void:
 	# Three missions run side by side.
 	var first := missions.current(0)
 	_check(first.stat == &"dig" and first.goal == 15 and missions.current(1).stat == &"earned" and missions.current(2).stat == &"hot_sold", "three tracks: dig, earn, sell under the counter")
+	_check(missions.shown(0) and missions.shown(1) and not missions.shown(2), "a new game shows two tracks: under the counter waits for the first hot find")
+	TownLaw.hot_found(world, &"hot_plates", heap.global_position)
+	_check(missions.shown(2) and bool(missions.to_save().street), "the first hot find opens it, and the save keeps that")
 	var money := world.money
 	missions.note(&"dig", 14)
 	_check(missions.current(0).progress == 14 and world.money == money, "progress counts, nothing paid yet")
@@ -98,7 +101,7 @@ func _run() -> void:
 	money = world.money
 	var worth := skip.worth
 	skip.interact(me)
-	_check(skip.count == 0 and world.money >= money + roundi(worth * ScrapSkip.CART_SHARE), "without a truck Kowalski fetches the load for 80 %")
+	_check(skip.count == 0 and world.money >= money + roundi(ScrapShop.scrap_pay(worth) * ScrapSkip.CART_SHARE), "without a truck Kowalski fetches the load for 80 %")
 	# The truck hauls a full skip by itself, at wholesale.
 	_check(world.upgrades.buy(&"truck"), "with the excavator the truck is on sale")
 	await _frames(5)
@@ -115,7 +118,7 @@ func _run() -> void:
 	_check(truck.busy(), "a full skip sends the truck on its way")
 	var legs := truck._legs()
 	await _frames(int((legs[0] + legs[1]) * 60) + 20)
-	_check(skip.count == 0 and world.money >= money + roundi(180 * ScrapSkip.TRUCK_SHARE), "it takes the load and pays wholesale (+%d $)" % (world.money - money))
+	_check(skip.count == 0 and world.money >= money + roundi(ScrapShop.scrap_pay(180) * ScrapSkip.TRUCK_SHARE), "it takes the load and pays wholesale (+%d $)" % (world.money - money))
 	await _frames(int((legs[2] + legs[3] + legs[4]) * 60) + 30)
 	_check(not truck.busy() and truck.global_position.distance_to(ScrapHallSet.TRUCK_PARK) < 0.1, "and comes back to its parking spot")
 	_finish()

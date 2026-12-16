@@ -166,7 +166,7 @@ static func _hall_step(w: GameWorld, goal: StringName, pile: ScrapPile, furnace:
 				return "Für den Schmelzofen sparen: 150 $ – oder bei der Bank leihen (aus der Halle links die Straße hinunter)."
 			return "Für den Schmelzofen sparen: 150 $."
 		return "Eimer am Schrottberg füllen."
-	if goal == &"melt" and furnace and bucket and furnace.charge.is_empty() and bucket._metal_count() > 0:
+	if goal == &"melt" and furnace and bucket and furnace.charge.is_empty() and _has_metal(bucket):
 		target = furnace
 		return "Eimer zum Ofen tragen, dort F."
 	return ""
@@ -186,6 +186,16 @@ static func next_step(w: GameWorld) -> String:
 	var laid_out: Array = table.goods() if table else []
 	for node in w.entities.get_children():
 		if ((node is CastPiece and not (node as CastPiece).series) or node is BronzeStatue) and node not in laid_out:
+			# The scrap hall has no crate of its own: Kowalski's bin across the street buys castings
+			# (ScrapShop is a SellCrate), at any hour.
+			var dealer := tree.get_first_node_in_group(&"scrap_shops") as Node3D
+			if TownLaw.weapon_of(node) != &"" and TownLaw.of(tree):
+				# A cast weapon is for the pawn shop, as the card says once it is in the hands.
+				target = tree.get_first_node_in_group(TownCounter.GROUP) as Node3D
+				return "Waffe zum Pawn Shop bringen. Streife meiden."
+			if w.is_scrap_hall() and dealer:
+				target = dealer
+				return "Trag den Guss über die Straße zum Scrap Dealer und wirf ihn in den Ankauf – das bringt Geld."
 			target = _of_class(tree, "SellCrate")
 			return "Trag den Guss in die Verkaufskiste – das bringt Geld."
 	var iron_step := _iron_step(tree)
@@ -241,13 +251,26 @@ static func next_step(w: GameWorld) -> String:
 			if crucible and crucible.amount >= 1.0:
 				target = m if crucible.is_held() else crucible
 				return "Gieß in die Form (F halten)." if crucible.is_held() else "Nimm den glühenden Tiegel aus dem Ofen (Linksklick)."
+			# After a short pour the crucible stands outside: back into the furnace first.
+			if crucible and not crucible.is_held() and crucible.docked_in == null and furnace:
+				target = crucible
+				return "Stell den Tiegel zurück in den Ofen (Linksklick, über dem Ofen loslassen)."
 			if charged:
 				target = furnace
 				return "Halte F am Blasebalg, bis genug geschmolzen ist."
+			var bucket := tree.get_first_node_in_group(&"scrap_buckets") as ScrapBucket
+			if w.is_scrap_hall() and furnace and bucket and _has_metal(bucket):
+				target = furnace
+				return "Eimer zum Ofen tragen, dort F."
 			target = furnace if loose > 0 else pile
 			return "Wirf Schrott in den Ofen." if loose > 0 else "Hol Schrott aus dem Schrottberg (F halten)."
 	target = _of_class(tree, "ModelBench")
-	return "Zeichne an der Werkbank ein Modell – daraus wird die Gussform."
+	return "Zeichne an der Modellbank ein Modell – daraus wird die Gussform."
+
+
+## Whether the bucket holds metal for the furnace (the host knows its contents; a peer only the count).
+static func _has_metal(bucket: ScrapBucket) -> bool:
+	return bucket._metal_count() > 0 if Network.is_sim_authority() else bucket.count > bucket.hot
 
 
 static func _of_class(tree: SceneTree, name: String) -> Node3D:

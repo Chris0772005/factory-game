@@ -132,6 +132,9 @@ func stars() -> int:
 ## Host: a hot find came out of the heap. The first one explains the choice.
 static func hot_found(world: GameWorld, kind: StringName, pos: Vector3) -> void:
 	world.popup_all(pos + Vector3(0, 0.75, 0), "Heiße Ware: %s!" % FoundryRules.HOT[kind].name, UITheme.BAD)
+	var missions := Missions.of(world.get_tree())
+	if missions:
+		missions.open_street()
 	var law := of(world.get_tree())
 	if law and not law._told:
 		law._told = true

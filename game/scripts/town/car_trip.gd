@@ -5,8 +5,8 @@ extends RefCounted
 ## somebody drives it up to it. The car rolls through and is gone for TIME seconds: in town what lies
 ## in the boot is sold where it fetches the most, and the car comes back through the gate.
 ##   Restored finds (FoundryRules.FINE) go to the antiques market in the old town: ANTIQUE times
-##   Kowalski's price (more than the stall in the quarter).
-##   Plain finds and junk go to a wholesaler: WHOLESALE times Kowalski's price.
+##   the list value (more than the stall in the quarter).
+##   Plain finds and junk go to a wholesaler: WHOLESALE times the list value.
 ##   Hot goods go to a fence down by the harbour: FENCE times the pawnbroker's price, without heat in
 ##   the quarter; but on the bridge the police check cars now and then (CHECK): then the hot goods are
 ##   gone and there is a fine.
@@ -30,37 +30,46 @@ const CHECK := 0.2
 const FINE := 40
 
 
-## What the boot's `kinds` fetch in town: {lines: [String], total: int, seized: bool, counts: {stat: n}}.
-## `check_roll` (0..1) decides the police check.
-static func sell(kinds: Array, check_roll: float) -> Dictionary:
+## What the boot's `kinds` fetch in town: {lines: [String], total: int, paid: int, seized: bool,
+## counts: {stat: n}}. `check_roll` (0..1) decides the police check at the bridge, which comes first:
+## seized hot goods reach nobody. Then `deliver` (Deals.deliver_town bound to a place, stage U26) hands
+## what customers ordered to them ({left, lines, paid}; they pay it out themselves, `paid` is only told),
+## and the markets take the rest; `total` is what the markets pay minus the fine.
+static func sell(kinds: Array, check_roll: float, deliver := Callable()) -> Dictionary:
 	var hot := kinds.filter(func(k: StringName) -> bool: return FoundryRules.is_hot(k))
 	var seized := not hot.is_empty() and check_roll < CHECK
+	var pool := kinds.filter(func(k: StringName) -> bool: return not (seized and FoundryRules.is_hot(k)))
+	var lines: Array[String] = []
+	var paid := 0
+	if deliver.is_valid() and not pool.is_empty():
+		var orders: Dictionary = deliver.call(pool)
+		pool = orders.left
+		lines.append_array(orders.lines)
+		paid = int(orders.paid)
 	var groups := {&"antique": [0, 0], &"wholesale": [0, 0], &"fence": [0, 0]}
-	for k: StringName in kinds:
+	for k: StringName in pool:
 		if FoundryRules.is_fine(k):
 			groups[&"antique"][0] += 1
 			groups[&"antique"][1] += roundi(FoundryRules.raw_price(k) * ANTIQUE)
 		elif FoundryRules.is_hot(k):
-			if not seized:
-				groups[&"fence"][0] += 1
-				groups[&"fence"][1] += roundi(FoundryRules.black_price(k) * FENCE)
+			groups[&"fence"][0] += 1
+			groups[&"fence"][1] += roundi(FoundryRules.black_price(k) * FENCE)
 		else:
 			groups[&"wholesale"][0] += 1
 			groups[&"wholesale"][1] += roundi(FoundryRules.raw_price(k) * WHOLESALE)
-	var lines: Array[String] = []
 	var total := 0
 	var names := {&"antique": "Antikmarkt in der Altstadt", &"wholesale": "Großhändler am Güterbahnhof", &"fence": "Hehler am Hafen"}
 	for g: StringName in [&"antique", &"wholesale", &"fence"]:
 		var n: int = groups[g][0]
 		if n > 0:
-			lines.append("%s: %d %s · +%d $" % [names[g], n, "Stück" if n == 1 else "Stück", groups[g][1]])
+			lines.append("%s: %d Stück · +%d $" % [names[g], n, groups[g][1]])
 			total += int(groups[g][1])
 	if seized:
 		lines.append("Polizeikontrolle an der Brücke! Heiße Ware weg, %d $ Strafe" % FINE)
 		total -= FINE
 	if kinds.is_empty():
 		lines.append("Leerer Kofferraum – nur eine Runde gedreht")
-	return {lines = lines, total = total, seized = seized,
+	return {lines = lines, total = total, paid = paid, seized = seized,
 		counts = {antique = groups[&"antique"][0], wholesale = groups[&"wholesale"][0], fence = groups[&"fence"][0], hot = hot.size()}}
 
 

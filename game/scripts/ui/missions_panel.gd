@@ -15,6 +15,8 @@ var _counts: Array[Label] = []
 var _pays: Array[Label] = []
 var _bars: Array[ColorRect] = []
 var _tracks: Array[ColorRect] = []
+## Per track: its row and its bar (two entries each), to hide a track that does not show yet.
+var _rows: Array[Control] = []
 
 
 ## Where the column under the money begins (y on the screen): under the wanted box, the debt at the
@@ -54,6 +56,7 @@ func _ready() -> void:
 	box.add_child(_title)
 	for t in Missions.TRACKS.size():
 		var row := HBoxContainer.new()
+		_rows.append(row)
 		row.add_theme_constant_override(&"separation", 12)
 		row.custom_minimum_size = Vector2(WIDTH, 0)
 		box.add_child(row)
@@ -75,6 +78,7 @@ func _ready() -> void:
 		track.custom_minimum_size = Vector2(WIDTH, 3)
 		box.add_child(track)
 		_tracks.append(track)
+		_rows.append(track)
 		var bar := ColorRect.new()
 		bar.color = Missions.TRACKS[t].color
 		bar.size = Vector2(0, 3)
@@ -101,6 +105,11 @@ func _refresh() -> void:
 		return
 	_title.text = "MISSIONEN  %d" % m.total if m.total > 0 else "MISSIONEN"
 	for t in _names.size():
+		# (Row and bar of the track: hidden while the track does not show yet, Missions.shown.)
+		_rows[t * 2].visible = m.shown(t)
+		_rows[t * 2 + 1].visible = m.shown(t)
+		if not m.shown(t):
+			_pill.reset_size()
 		var cur := m.current(t)
 		if cur.is_empty():
 			_names[t].text = "…"
@@ -109,7 +118,7 @@ func _refresh() -> void:
 			_bars[t].size.x = 0.0
 			continue
 		_names[t].text = cur.text
-		_counts[t].text = "%d/%d" % [cur.progress, cur.goal]
+		_counts[t].text = ("%d/%d $" if cur.stat == &"earned" else "%d/%d") % [cur.progress, cur.goal]
 		_pays[t].text = "+%d $" % cur.reward
 		_bars[t].size = Vector2(WIDTH * clampf(float(cur.progress) / float(cur.goal), 0.0, 1.0), 3)
 

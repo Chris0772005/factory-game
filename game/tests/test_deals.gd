@@ -57,8 +57,8 @@ func _standing(world: FoundryLevel, rep: Reputation) -> void:
 	for node in get_tree().get_nodes_in_group(TownCounter.GROUP):
 		if node is FenceCounter:
 			fence = node
-	_check(shop != null and fence is FenceCounter and shop.with_rank(100) == 100 and fence.price(&"hot_pistol") == FoundryRules.black_price(&"hot_pistol"),
-		"Kowalski and the pawnbroker pay their list prices")
+	_check(shop != null and fence is FenceCounter and shop.with_rank(100) == ScrapShop.scrap_pay(100) and fence.price(&"hot_pistol") == FoundryRules.black_price(&"hot_pistol"),
+		"Kowalski pays scrap price, the pawnbroker his list price")
 	# Honest work counts on the trade ladder, shady sales on the street.
 	Missions.report(get_tree(), &"scrap_sold", 10)
 	Missions.report(get_tree(), &"dig", 4)
@@ -94,22 +94,24 @@ func _standing(world: FoundryLevel, rep: Reputation) -> void:
 	_check(is_equal_approx(rep.points[0], trade + Reputation.MISSION_POINTS) and is_equal_approx(rep.points[1], 121.0 + Reputation.MISSION_POINTS),
 		"a business mission counts on the trade ladder, one under the hand on the street")
 	rep.add(Reputation.TRADE, 60.0 - rep.points[0])
-	_check(rep.rank(Reputation.TRADE) == 1 and shop.with_rank(100) == 105, "as a collector Kowalski pays 5 %% more (%d $ for 100 $)" % shop.with_rank(100))
+	_check(rep.rank(Reputation.TRADE) == 1 and shop.with_rank(100) == roundi(ScrapShop.scrap_pay(100) * 1.05), "as a collector Kowalski pays 5 %% more (%d $ for 100 $ list)" % shop.with_rank(100))
 	var bucket := get_tree().get_first_node_in_group(&"scrap_buckets") as ScrapBucket
 	if bucket:
 		bucket.contents = [&"scrap_kettle", &"scrap_ring"] as Array[StringName]
 		bucket._changed()
 		var money := world.money
 		shop.buy_bucket(bucket)
-		_check(world.money - money == roundi(37 * 1.05), "a bucket at the counter pays the higher price (%d $)" % (world.money - money))
+		_check(world.money - money == roundi(ScrapShop.scrap_pay(37) * 1.05), "a bucket at the counter pays the higher price (%d $)" % (world.money - money))
 	rep.ranked_up.disconnect(listen)
 	await _frames(1)
 
 
 func _spots(world: FoundryLevel, me: Player, deals: Deals) -> void:
-	_check(get_tree().get_nodes_in_group(DealSpot.GROUP).size() == Deals.SPOTS.size(), "every meeting place has its spot in the town")
+	# (Customers in town, stage U26, have no place in the quarter: their goods go by car.)
+	var places := Deals.SPOTS.keys().filter(func(k: StringName) -> bool: return not bool(Deals.SPOTS[k].get("town", false)))
+	_check(get_tree().get_nodes_in_group(DealSpot.GROUP).size() == places.size(), "every meeting place has its spot in the quarter")
 	var space := world.get_world_3d().direct_space_state
-	for key: StringName in Deals.SPOTS:
+	for key: StringName in places:
 		var at: Vector3 = Deals.SPOTS[key].at
 		var free := not me.test_move(Transform3D(Basis(), at + Vector3(0, 0.08, 0)), Vector3(0, 0.02, 0))
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3(0, 1.0, 0), at + Vector3(0, -0.6, 0)))
@@ -126,6 +128,7 @@ func _deals(world: FoundryLevel, me: Player, rep: Reputation, deals: Deals, cloc
 	var who := deals.writers()
 	_check(who.has(&"hilde") and who.has(&"jupp") and who.has(&"rocco") and who.has(&"muetze") and not who.has(&"lena"),
 		"Hilde, Jupp, Rocco and Mütze write; Lena only from the third trade rank (%s)" % [who])
+	_check(not who.has(&"ohlsen") and not who.has(&"brandt") and not who.has(&"hollaender"), "customers in town write only once the crew has a car")
 	var heard := []
 	deals.message.connect(func(o: Dictionary) -> void: heard.append(o.id))
 	var o := deals.write(&"rocco")

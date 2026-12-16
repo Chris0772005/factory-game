@@ -67,7 +67,7 @@ echo "== Factory simulation =="
 offline test_factory 150 "ok |FAIL|TESTS|stress|SCRIPT ERROR"
 
 echo "== Drawing, FX, foundry round, garage, bells, Eisenhalle, scrap hall, quarter, crew, traffic, diner, shops, lots, day and night =="
-for t in test_drawing test_fx test_foundry test_garage test_bells test_iron_hall test_search test_scrap test_scrap_hall test_town test_missions test_auto test_autofoundry test_autoiron test_crew test_traffic test_diner test_shops test_lots test_daynight test_deals test_theft test_car test_restore; do
+for t in test_drawing test_fx test_foundry test_garage test_bells test_iron_hall test_search test_scrap test_scrap_hall test_town test_missions test_auto test_autofoundry test_autoiron test_crew test_traffic test_diner test_shops test_lots test_daynight test_deals test_theft test_car test_restore test_pacing test_first_cast; do
   offline $t 300 "FAIL|TESTS|SCRIPT ERROR"
 done
 

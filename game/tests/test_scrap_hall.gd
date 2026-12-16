@@ -47,7 +47,7 @@ func _run() -> void:
 	var money := world.money
 	var worth := bucket.worth
 	shop.buy_bucket(bucket)
-	_check(world.money == money + worth and bucket.count == 0, "the dealer pays for the bucket and empties it")
+	_check(world.money == money + ScrapShop.scrap_pay(worth) and bucket.count == 0, "the dealer pays scrap price for the bucket and empties it")
 	await _frames(70)
 	_check(world.guide.index >= 2, "letters: digging and the first sale are done (letter %d)" % world.guide.index)
 	# The foundry corner.

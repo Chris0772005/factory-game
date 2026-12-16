@@ -16,7 +16,7 @@ const USE_RANGE := 3.5
 ## Orders on the board, and seconds until a filled one is replaced.
 const SLOTS := 3
 const RENEW := 30.0
-## What the post pays: so many times the dealer's price, rounded to 5 $, and never less than MIN_PAY.
+## What the post pays: so many times the list value of a find, rounded to 5 $, and never less than MIN_PAY.
 const FACTOR := 4.0
 const MIN_PAY := 10
 ## What gets ordered (kind -> how often it comes up), and how many pieces of the cheap kinds.

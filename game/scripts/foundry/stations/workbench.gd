@@ -84,6 +84,9 @@ func craft(bucket: ScrapBucket) -> int:
 	var made: Array = result.made
 	if made.is_empty():
 		return 0
+	var missions := Missions.of(get_tree())
+	if missions:
+		missions.open_street()
 	var out: Array[StringName] = []
 	for k: StringName in result.rest:
 		out.append(k)
