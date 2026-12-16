@@ -80,7 +80,7 @@ const CONTACTS := {
 			"Ein Container geht morgen raus. Mir fehlen %s. An der Brücke wird manchmal kontrolliert."]},
 }
 
-## Seconds until the first message, and between messages.
+## Seconds until the first message (counted from the first bucket sold), and between messages.
 const FIRST_AFTER := 40.0
 const NEXT_MIN := 80.0
 const NEXT_MAX := 140.0
@@ -226,7 +226,9 @@ func _physics_process(delta: float) -> void:
 		if s <= State.ACTIVE and t >= float(o.until):
 			_run_out(o)
 			touched = true
-	if open_count() < MAX_OPEN:
+	# The very first message waits until a newcomer has sold the first bucket: before that the
+	# letter, the card and the missions are enough to read (the first minutes, CLAUDE.md priority 1).
+	if open_count() < MAX_OPEN and not (_ids == 0 and _newcomer_busy()):
 		_next -= delta
 		if _next <= 0.0:
 			_next = randf_range(NEXT_MIN, NEXT_MAX)
@@ -234,6 +236,12 @@ func _physics_process(delta: float) -> void:
 				touched = true
 	if touched:
 		_publish()
+
+
+## Whether Onkel Heinz's letters are still at digging or the first sale.
+func _newcomer_busy() -> bool:
+	var guide := get_tree().get_first_node_in_group(&"guides") as Guide
+	return guide != null and guide.letter().get("id", &"") in [&"dig", &"scrap_sold"]
 
 
 ## Who may write now: contacts whose rank the crew has and who have no open message.

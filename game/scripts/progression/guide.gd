@@ -17,6 +17,8 @@ const LETTERS := [
 	{id = &"melt", goal = "Wirf Schrott in den Ofen und tritt den Blasebalg, bis 1 Liter geschmolzen ist", reward = 15,
 		text = "Schrott allein macht nicht satt. Ab in den Ofen damit und ordentlich Luft geben – heiß muss es sein."},
 	{id = &"sold", goal = "Zeichne ein Modell, gieß es und verkauf deinen ersten Guss", reward = 25,
+		hall_goal = "Zeichne ein Modell, gieß es und verkauf den ersten Guss beim Scrap Dealer",
+		hall_text = "Jetzt wird's ernst: zeichnen, Sand stampfen, gießen, Form zerschlagen. Was rauskommt, bringst du rüber zum alten Kowalski – der nimmt auch Guss.",
 		text = "Jetzt wird's ernst: zeichnen, Sand stampfen, gießen, Form zerschlagen. Was rauskommt, wandert in die Verkaufskiste."},
 	{id = &"gloves", goal = "Kauf dir Lederhandschuhe an der Werkstatt-Tafel", reward = 20,
 		hall_goal = "Kauf dir Lederhandschuhe im HARDWARE Store (aus der Halle rechts die Straße hinunter, hinter Molly's Diner)",
@@ -85,6 +87,7 @@ func letters() -> Array:
 				if (_letters[i] as Dictionary).has("hall_goal"):
 					var own: Dictionary = (_letters[i] as Dictionary).duplicate()
 					own.goal = own.hall_goal
+					own.text = own.get("hall_text", own.text)
 					_letters[i] = own
 			for k in HALL_LETTERS.size():
 				_letters.insert(1 + k, HALL_LETTERS[k])
@@ -107,7 +110,9 @@ func _reached(i: int) -> bool:
 		&"sold":
 			return stats.sold >= 1
 		&"scrap_sold":
-			return int(stats.get("scrap_sold", 0)) >= 1
+			# (Also past it whoever got on without a bucket at Kowalski's: finds sold at the stall or the
+			# post, a loan for the furnace. The letter must not hang there.)
+			return int(stats.get("scrap_sold", 0)) >= 1 or stats.sold > 0 or world.has_upgrade(&"foundry_corner")
 		&"tools":
 			return world.has_upgrade(&"magnet") and world.has_upgrade(&"detector")
 		&"auto_iron":

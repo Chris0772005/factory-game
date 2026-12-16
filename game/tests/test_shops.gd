@@ -343,7 +343,7 @@ func _stall(world: FoundryLevel, me: Player, stall: YardStall, missions: Mission
 	_check(YardStall.price_of(cast) == ceili(cast.value() * 1.3) and cast.value() > 0, "a casting brings 30 %% more than in the sales crate (%d $ for %d $)" % [YardStall.price_of(cast), cast.value()])
 	_check(stall.toss_hint(kettle).contains("30 $"), "the hint says what the customers pay (%s)" % stall.toss_hint(kettle))
 	glowing.free()
-	_check(NextStepCard.next_step(world).contains("Verkaufskiste"), "a casting lying about: the card sends it to the sales crate")
+	_check(NextStepCard.next_step(world).contains("Scrap Dealer") and NextStepCard.target is ScrapShop, "a casting lying about: the card sends it to Kowalski's bin across the street")
 	# By hand: let go in front of the table.
 	me._do_teleport(stall.global_position + Vector3(-0.6, 0.06, -1.3))
 	await _frames(5)
@@ -363,7 +363,7 @@ func _stall(world: FoundryLevel, me: Player, stall: YardStall, missions: Mission
 	_check(stall.toss_place(cast), "the casting is laid beside it")
 	await _frames(30)
 	_check(stall.goods().size() == 2 and stall.free_places().size() == 6, "two pieces lie out, six places are free")
-	_check(not NextStepCard.next_step(world).contains("Verkaufskiste"), "laid out on the stall it is where it belongs: the card goes on (%s)" % NextStepCard.next_step(world))
+	_check(not NextStepCard.next_step(world).contains("Guss über die Straße"), "laid out on the stall it is where it belongs: the card goes on (%s)" % NextStepCard.next_step(world))
 	# What a player holds over the table is not on it (peers know it from the carrier, not from the thing).
 	_check(kettle in stall.goods(), "(the kettle lies out)")
 	me.grab(kettle)
