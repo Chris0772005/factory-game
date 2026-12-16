@@ -262,6 +262,23 @@ def main():
     engine = sum(np.sin(2 * np.pi * 26.0 * k * x + 0.3 * np.sin(2 * np.pi * 1.3 * x)) / k ** 1.1 for k in range(1, 9)) * beat
     intake = band(noise(d), 120, 700) * beat * 0.35
     save("car_engine", loopable(engine * 0.45 + intake, 0.1), 0.55)
+    # Restoring finds (stage U24, appended): the wire brush scrubbing back and forth (a scratchy hiss of
+    # many wires whose loudness follows the strokes), the bench polisher (its motor's hum and whine with
+    # the soft hiss of the cloth wheel) and a planishing hammer's light tap on thin brass or copper.
+    d = 2.0
+    x = t(d)
+    strokes = 0.35 + 0.65 * np.abs(np.sin(2 * np.pi * 2.0 * x)) ** 0.6
+    wires = band(noise(d), 2500, 9000) * 0.8 + band(noise(d), 700, 2400) * 0.35
+    grit = (rng.random(len(x)) < 0.004).astype(float)
+    grit = band(grit, 1500, 6000) * 3.0
+    save("wire_brush", loopable((wires + grit) * strokes, 0.1), 0.5)
+    hum = sum(np.sin(2 * np.pi * 100.0 * k * x) / k ** 1.5 for k in range(1, 6)) * 0.4
+    whine = np.sin(2 * np.pi * 2870.0 * x) * 0.05 + np.sin(2 * np.pi * 1435.0 * x) * 0.06
+    cloth = band(noise(d), 400, 3000) * (0.8 + 0.2 * np.sin(2 * np.pi * 47.0 * x)) * 0.5
+    save("buff_loop", loopable(hum + whine + cloth, 0.1), 0.5)
+    d = 0.5
+    tap = modal(d, [(1650, 1.0, 0.09), (2930, 0.6, 0.06), (4410, 0.35, 0.04), (6120, 0.2, 0.025)])
+    save("planish_tap", mix(tap, low(noise(d), 400) * env(d, 0.0005, 0.02) * 0.8, high(noise(d), 5000) * env(d, 0.0003, 0.006) * 0.5), 0.75)
 
 
 if __name__ == "__main__":

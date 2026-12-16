@@ -30,6 +30,8 @@ const TRUCK_DOCK := Vector3(-11.5, 0, 9.7)
 const SKIP_POS := Vector3(-10.4, 0, 6.3)
 const DIGGER_POS := Vector3(-6.0, 0, 5.4)
 const WORKBENCH_POS := Vector3(-12.2, 0, -9.3)
+## The restoration bench (stage U24), along the back wall right of the workbench.
+const RESTORE_POS := Vector3(-8.6, 0, -9.5)
 ## The hall's walls: brick up to here, profiled sheet above.
 const BRICK_TOP := 2.2
 ## What stands on the shelves of the two open houses (scans from Poly Haven; TownBlock.shelves).

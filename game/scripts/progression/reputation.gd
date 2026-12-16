@@ -42,6 +42,7 @@ const POINTS := {
 	&"scrap_sold": [0.6, 0.0],
 	&"cast_sold": [6.0, 0.0],
 	&"stall_sold": [3.0, 0.0],
+	&"restored": [8.0, 0.0],
 	&"parcel": [8.0, 0.0],
 	&"lot_won": [10.0, 0.0],
 	&"handed_in": [5.0, 0.0],

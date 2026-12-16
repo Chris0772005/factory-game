@@ -62,12 +62,42 @@ const RECIPES := [
 ]
 
 
+## Finds that can be worked up at the restoration bench (RestoreBench, stage U24): what each becomes,
+## the steps in order (&"clean": wire brush off grime and rust; &"dents": tap the dents out over the
+## dolly; &"polish": on the cloth wheel), and how many dents it has. A gold coin is only cleaned:
+## collectors want its patina, a polished coin loses most of its worth.
+const RESTORE := {
+	&"scrap_trophy": {makes = &"fine_trophy", steps = [&"clean", &"dents", &"polish"], dents = 3},
+	&"scrap_kettle": {makes = &"fine_kettle", steps = [&"clean", &"dents", &"polish"], dents = 4},
+	&"scrap_candle": {makes = &"fine_candle", steps = [&"clean", &"polish"], dents = 0},
+	&"scrap_bikebell": {makes = &"fine_bikebell", steps = [&"clean", &"polish"], dents = 0},
+	&"scrap_key": {makes = &"fine_key", steps = [&"clean", &"polish"], dents = 0},
+	&"scrap_coin": {makes = &"fine_coin", steps = [&"clean"], dents = 0},
+}
+## What the restoration bench makes: the same things, worked up. `from` is the raw find (its shape);
+## `price` what Kowalski pays (the stall pays YardStall.FIND_FACTOR times as much).
+const FINE := {
+	&"fine_trophy": {from = &"scrap_trophy", name = "Pokal (restauriert)", color = Color("#efc95c"), size = Vector3(0.16, 0.26, 0.16), price = 42},
+	&"fine_kettle": {from = &"scrap_kettle", name = "Kupferkessel (aufgearbeitet)", color = Color("#d98447"), size = Vector3(0.3, 0.26, 0.3), price = 55},
+	&"fine_candle": {from = &"scrap_candle", name = "Messingleuchter (aufgearbeitet)", color = Color("#e6bf55"), size = Vector3(0.13, 0.24, 0.13), price = 30},
+	&"fine_bikebell": {from = &"scrap_bikebell", name = "Fahrradklingel (wie neu)", color = Color("#eef1f4"), size = Vector3(0.1, 0.07, 0.1), price = 16},
+	&"fine_key": {from = &"scrap_key", name = "Alter Schlüssel (aufgearbeitet)", color = Color("#e3be55"), size = Vector3(0.2, 0.05, 0.1), price = 12},
+	&"fine_coin": {from = &"scrap_coin", name = "Goldmünze (sammlerfein)", color = Color("#f6cf4f"), size = Vector3(0.07, 0.02, 0.07), price = 45},
+}
+
+
+static func is_fine(kind: StringName) -> bool:
+	return FINE.has(kind)
+
+
 ## Name, colour and size of a raw find (scrap, junk or hot goods); empty if `kind` is none of them.
 static func find_info(kind: StringName) -> Dictionary:
 	if SCRAP.has(kind):
 		return SCRAP[kind]
 	if HOT.has(kind):
 		return HOT[kind]
+	if FINE.has(kind):
+		return FINE[kind]
 	return JUNK.get(kind, {})
 
 
@@ -102,6 +132,8 @@ static func roll_hot() -> StringName:
 static func raw_price(kind: StringName) -> int:
 	if JUNK.has(kind):
 		return JUNK[kind].price
+	if FINE.has(kind):
+		return FINE[kind].price
 	return RAW_PRICES.get(kind, 0)
 
 

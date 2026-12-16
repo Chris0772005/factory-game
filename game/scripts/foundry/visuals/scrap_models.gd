@@ -15,10 +15,13 @@ const PAINTED: Array[StringName] = [&"hot_plates", &"hot_cashbox"]
 
 
 static func has(kind: StringName) -> bool:
-	return kind in KINDS
+	return kind in KINDS or FoundryRules.FINE.has(kind)
 
 
 static func mesh(kind: StringName) -> ArrayMesh:
+	if FoundryRules.FINE.has(kind):
+		# A restored find keeps its shape (stage U24); only its surface is new.
+		kind = FoundryRules.FINE[kind].from
 	if not _cache.has(kind):
 		_cache[kind] = EnvMesh.merge(_pieces(kind))
 	return _cache[kind]
@@ -28,18 +31,41 @@ static func mesh(kind: StringName) -> ArrayMesh:
 ## bright patches come from a scan of rusty sheet (Poly Haven, CC0), laid on in the piece's own space.
 static func material(color: Color, kind := &"") -> StandardMaterial3D:
 	var painted := kind in PAINTED
-	var key := "mat_" + color.to_html() + ("_paint" if painted else "")
+	if FoundryRules.FINE.has(kind):
+		return _fine_material(color, kind == &"fine_coin")
+	var key := "mat_" + color.to_html() + ("_paint" if painted else "") + ("_old" if FoundryRules.RESTORE.has(kind) else "")
 	if not _cache.has(key):
 		var mat := StandardMaterial3D.new()
-		mat.albedo_color = color
-		mat.metallic = 0.25 if painted else 0.85
-		mat.roughness = 0.75 if painted else 0.6
+		# Finds that can be restored (stage U24) come out of the heap tarnished: darker, duller, the shine
+		# gone; the restoration bench gives it back.
+		var tarnished := FoundryRules.RESTORE.has(kind)
+		mat.albedo_color = color * Color(0.62, 0.55, 0.45) if tarnished else color
+		mat.metallic = 0.25 if painted else (0.6 if tarnished else 0.85)
+		mat.roughness = 0.75 if painted else (0.78 if tarnished else 0.6)
 		var arm := load("res://assets/textures/pbr/metal_arm.jpg") as Texture2D
 		mat.roughness_texture = arm
 		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
 		mat.normal_enabled = true
 		mat.normal_texture = load("res://assets/textures/pbr/metal_n.jpg")
 		mat.normal_scale = 0.45
+		mat.uv1_triplanar = true
+		mat.uv1_scale = Vector3.ONE * 4.0
+		_cache[key] = mat
+	return _cache[key]
+
+
+## A restored find (stage U24): clean metal, polished to a mirror (a coin keeps a soft satin sheen, it is
+## only cleaned). The scan's fine dents stay, much fainter: old metal is never quite flat.
+static func _fine_material(color: Color, satin: bool) -> StandardMaterial3D:
+	var key := "fine_" + color.to_html() + ("_satin" if satin else "")
+	if not _cache.has(key):
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = color
+		mat.metallic = 1.0
+		mat.roughness = 0.34 if satin else 0.13
+		mat.normal_enabled = true
+		mat.normal_texture = load("res://assets/textures/pbr/metal_n.jpg")
+		mat.normal_scale = 0.12
 		mat.uv1_triplanar = true
 		mat.uv1_scale = Vector3.ONE * 4.0
 		_cache[key] = mat
