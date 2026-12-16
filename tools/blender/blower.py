@@ -1,6 +1,6 @@
 """The blower automat (game/scripts/foundry/auto/auto_art.gd, AutoArt.blower), modelled in Blender.
 
-Storyboard (stage U21, decided by Claude on the user's standing instruction of 15.12.2026, compared with the
+Storyboard (stage U22, decided by Claude on the user's standing instruction of 15.12.2026, compared with the
 fans and drives in Recycling Center Simulator and the robot cells of Find the Needle): a radial fan with a real
 spiral housing (volute) that widens round the wheel into a square outlet, welded side plates, an inlet ring with
 a guard grille through which the backward-curved wheel is seen turning, a finned electric motor with fan cowl

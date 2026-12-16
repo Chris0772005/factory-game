@@ -191,6 +191,20 @@ static func carried_hot(player: Player) -> Dictionary:
 	return {}
 
 
+## Caught at a theft (stage U21) with nothing on them yet: a fine all the same.
+const ACT_FINE := 60
+
+
+## Host: an officer caught `player` at a theft (MetalTheft), without loot on them. Returns the fine.
+func caught_at_it(world: GameWorld, player: Player) -> int:
+	var fine := mini(world.money, ACT_FINE)
+	if fine > 0:
+		world.add_money(-fine)
+	add_heat(CAUGHT_HEAT)
+	world.banner_near(player.global_position, "ERWISCHT!", UITheme.BAD, "Auf frischer Tat · %d $ Strafe" % fine, false)
+	return fine
+
+
 ## Host: `player` was caught with hot goods on them. The goods are gone and a
 ## fine is due. Returns the fine paid.
 func arrest(world: GameWorld, player: Player) -> int:

@@ -48,6 +48,7 @@ static func save(world: GameWorld, level := "") -> void:
 		clock = TownClock.to_save(world.get_tree()),
 		reputation = Reputation.save_of(world.get_tree()),
 		deals = Deals.save_of(world.get_tree()),
+		theft = MetalTheft.save_of(world.get_tree()),
 		time = Time.get_unix_time_from_system(),
 		rate = _rate(world),
 	}
@@ -62,6 +63,8 @@ static func load_into(world: GameWorld) -> bool:
 			# A new game: no standing or deals from an earlier session in this process.
 			Reputation.carried = []
 			Deals.carried = {}
+			# (The yard and the cars read the old state when the hall was built: full again.)
+			MetalTheft.load_save(world.get_tree(), {})
 		return false
 	var f := FileAccess.open(PATH, FileAccess.READ)
 	var data = JSON.parse_string(f.get_as_text()) if f else null
@@ -93,6 +96,7 @@ static func load_into(world: GameWorld) -> bool:
 	elif not rep_data.is_empty():
 		Reputation.carried = [float(rep_data.get("trade", 0.0)), float(rep_data.get("street", 0.0))]
 	Deals.load_save(world.get_tree(), data.get("deals", {}))
+	MetalTheft.load_save(world.get_tree(), data.get("theft", {}))
 	last_away = {time = float(data.get("time", 0.0)), rate = float(data.get("rate", 0.0))}
 	return true
 
@@ -125,3 +129,4 @@ static func reset() -> void:
 	TownClock.last = {}
 	Reputation.carried = []
 	Deals.carried = {}
+	MetalTheft.carried = {}

@@ -38,6 +38,8 @@ const TRACKS := [
 		{stat = &"escape", goal = 1, reward = 60, text = "Der Polizei entkommen"},
 		{stat = &"hot_sold_night", goal = 2, reward = 70, text = "Nachts heiße Ware verkaufen"},
 		{stat = &"deal_done", goal = 1, reward = 60, text = "Deal abwickeln (Handy)"},
+		{stat = &"copper_stolen", goal = 2, reward = 50, text = "Kupferkabel klauen (Gleisbau-Lager)"},
+		{stat = &"catalyst_stolen", goal = 1, reward = 80, text = "Katalysator absägen"},
 		{stat = &"weapon_sold", goal = 1, reward = 120, text = "Guss-Waffe verkaufen", needs = &"foundry_corner"},
 		{stat = &"hot_sold", goal = 4, reward = 90, text = "Heiße Ware verkaufen"},
 	]},
@@ -47,7 +49,7 @@ const TRACKS := [
 ## length of the list before]. A save from before keeps its mission and its round (see `_moved`).
 ## (Slot a mission in behind one without `needs`: `_moved` counts places, and a place whose mission
 ## is skipped for want of an upgrade would otherwise hand the old save the new mission instead.)
-const ADDED := [[1, 3, 6], [1, 4, 7], [0, 3, 5], [1, 5, 8], [2, 3, 5], [1, 6, 9], [2, 4, 6]]
+const ADDED := [[1, 3, 6], [1, 4, 7], [0, 3, 5], [1, 5, 8], [2, 3, 5], [1, 6, 9], [2, 4, 6], [2, 5, 7], [2, 6, 8]]
 
 signal changed
 

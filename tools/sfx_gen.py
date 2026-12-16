@@ -211,6 +211,34 @@ def main():
     shape = np.clip(x / 0.012, 0, 1) * np.clip((d - x) / 0.05, 0, 1)
     horn = sum(np.sin(2 * np.pi * f * k * x) / k for f in (410.0, 518.0) for k in (1, 2, 3, 4, 5))
     save("car_horn", horn * shape, 0.7)
+    # Metal theft (stage U21, appended): the bolt cutter's jaws crunching through steel or copper, a
+    # hacksaw's stroke, a cut chain rattling down, and a car alarm (a loop of its rising whoop and
+    # the fast two-note warble that alternate on many alarms).
+    d = 0.32
+    snap = modal(d, [(2600, 0.7, 0.025), (3900, 0.5, 0.018), (5600, 0.3, 0.012)])
+    squeeze = band(noise(d), 400, 2200) * np.clip(1.0 - np.abs(t(d) - 0.05) / 0.05, 0, 1) * 0.6
+    save("bolt_snip", mix(pad(squeeze, d), np.concatenate([np.zeros(int(SR * 0.07)), snap[: len(snap) - int(SR * 0.07)]]), thump(120, d) * 0.25), 0.8)
+    d = 0.34
+    x = t(d)
+    stroke = np.sin(np.pi * np.clip(x / d, 0, 1)) ** 0.8
+    teeth = 0.55 + 0.45 * np.sign(np.sin(2 * np.pi * (180 + 60 * x / d) * x))
+    rasp = band(noise(d), 1800, 7000) * teeth * stroke + band(noise(d), 500, 1500) * stroke * 0.35
+    save("saw_stroke", rasp, 0.7)
+    d = 0.9
+    links = np.zeros(int(SR * d))
+    for k in range(9):
+        f = rng.uniform(1800, 3400)
+        tick = modal(0.12, [(f, 0.6, 0.03), (f * 1.7, 0.35, 0.02)])
+        s0 = int(SR * (0.02 + 0.07 * k + rng.uniform(-0.015, 0.015)))
+        links[s0 : s0 + len(tick)] += tick[: len(links) - s0] * (1.0 - k / 12)
+    save("chain_drop", mix(links, pad(thump(85, 0.3) * 0.5, d)), 0.8)
+    d = 4.0
+    x = t(d)
+    whoop = 700 + 700 * ((x % 1.0) / 1.0)
+    warble = np.where((x * 6.0) % 1.0 < 0.5, 1150.0, 850.0)
+    f = np.where(x < 2.0, whoop, warble)
+    tone = signal.square(2 * np.pi * np.cumsum(f) / SR, 0.5)
+    save("car_alarm", loopable(low(tone, 3200) * 0.6, 0.02), 0.55)
 
 
 if __name__ == "__main__":

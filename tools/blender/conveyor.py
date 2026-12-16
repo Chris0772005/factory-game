@@ -1,7 +1,7 @@
 """The belt conveyor of the scrap line (game/scripts/foundry/auto/machine_art.gd, MachineArt.conveyor), modelled
 in Blender as a kit: the line is as long as the hall puts it, so the game strings these parts along the belt.
 
-Storyboard (stage U21, decided by Claude on the user's standing instruction of 15.12.2026; compared with the
+Storyboard (stage U22, decided by Claude on the user's standing instruction of 15.12.2026; compared with the
 sorting belts of Recycling Center Simulator and the lines of Find the Needle): side stringers of pressed C-channel
 with sheet thickness, a hole row and bolted splice plates; carrying and return rolls on cast brackets (they turn
 with the belt); a head drum with rubber lagging in pillow blocks and a shaft-mounted bevel gear motor with cooling

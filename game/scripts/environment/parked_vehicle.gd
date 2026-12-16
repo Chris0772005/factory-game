@@ -25,6 +25,10 @@ static func place(set: Node3D, model: String, at: Vector3, yaw := 0.0, paint := 
 	var basis := Basis(Vector3.UP, deg_to_rad(yaw))
 	var body: Vector3 = BODY[model]
 	WorldBuilder.add_collider(set, body, Transform3D(basis, at + Vector3(0, body.y * 0.5, 0)))
+	# What stands where, on every machine (the scrap hall's thieves saw at them, MetalTheft).
+	var parked: Array = set.get_meta(&"parked", [])
+	parked.append([model, Transform3D(basis, at)])
+	set.set_meta(&"parked", parked)
 	if not EnvMesh.visual():
 		return null
 	var packed := load(model) as PackedScene

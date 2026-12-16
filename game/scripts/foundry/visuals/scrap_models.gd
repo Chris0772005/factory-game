@@ -9,7 +9,7 @@ static var _cache := {}
 
 const KINDS: Array[StringName] = [&"scrap_can", &"scrap_key", &"scrap_pipe", &"scrap_kettle", &"scrap_tooth", &"scrap_ring", &"scrap_trophy", &"scrap_candle", &"scrap_coin",
 	&"scrap_bikebell", &"junk_sheet", &"junk_gear", &"junk_bolt", &"junk_spring", &"hot_plates", &"hot_cashbox", &"hot_pistol", &"hot_jewels", &"hot_shiv", &"hot_gearknuckle",
-	&"hot_baton", &"hot_zipgun"]
+	&"hot_baton", &"hot_zipgun", &"hot_copper", &"hot_catalyst"]
 ## Painted or enamelled things: not bare metal.
 const PAINTED: Array[StringName] = [&"hot_plates", &"hot_cashbox"]
 
@@ -254,4 +254,54 @@ static func _pieces(kind: StringName) -> Array:
 			out.append(EnvMesh.piece(EnvMesh.box(Vector3(0.005, 0.03, 0.008), 0.001), Transform3D(Basis(Vector3.BACK, 0.3), Vector3(-0.06, -0.012, 0))))
 			for x: float in [-0.005, 0.03]:
 				out.append(EnvMesh.piece(EnvMesh.box(Vector3(0.008, 0.05, 0.034), 0.003), Transform3D(Basis(), Vector3(x, 0.022, 0))))
+		&"hot_copper":
+			# Stolen copper cable, stripped bright and wound into a loose coil: eleven turns of 11 mm
+			# stranded wire, no two quite alike, held by three twists of binding wire, the two cut ends
+			# standing out with their strands splayed.
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 7
+			var path := PackedVector3Array()
+			var turns := 11.0
+			var steps := int(turns * 22.0)
+			for i in steps + 1:
+				var k := float(i) / steps
+				var a := k * turns * TAU
+				var r := 0.135 + 0.018 * sin(k * 37.0) + 0.006 * sin(a * 2.0 + k * 9.0)
+				path.append(Vector3(cos(a) * r, (k - 0.5) * 0.075 + 0.012 * sin(k * 23.0), sin(a) * r * 0.97))
+			out.append(EnvMesh.piece(StationKit.tube(path, 0.0055, 7, true), Transform3D()))
+			for end: Array in [[path[0], Vector3(0.05, -0.012, 0.06)], [path[path.size() - 1], Vector3(-0.07, 0.016, 0.03)]]:
+				var from: Vector3 = end[0]
+				var out_dir: Vector3 = end[1]
+				out.append(EnvMesh.piece(StationKit.tube(PackedVector3Array([from, from + out_dir * 0.6, from + out_dir]), 0.0055, 7, true), Transform3D()))
+				var tip := from + out_dir
+				for j in 5:
+					var spread := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * 0.006
+					out.append(EnvMesh.piece(StationKit.tube(PackedVector3Array([tip, tip + out_dir.normalized() * 0.014 + spread]), 0.0013, 4, true), Transform3D()))
+			for b in 3:
+				var a := TAU * (b + 0.15) / 3.0
+				var u := Vector3(cos(a), 0, sin(a))
+				var c := u * 0.135
+				out.append(EnvMesh.piece(StationKit.tube(StationKit.arc_points(c, u, Vector3.UP, 0.05, 0.0, TAU, 14), 0.0015, 5, false), Transform3D()))
+				out.append(EnvMesh.piece(StationKit.tube(PackedVector3Array([c + u * 0.05, c + u * 0.068 + Vector3(0, 0.006, 0)]), 0.002, 5, true), Transform3D()))
+		&"hot_catalyst":
+			# A catalytic converter sawn out of an exhaust: an oval stainless can with two rolled seams,
+			# a pressed heat shield over its top, cones to the pipe stubs (the saw cut them a little
+			# skew), a flange with two studs at the front and the boss of the oxygen sensor.
+			var along := Basis(Vector3.UP, PI * 0.5)
+			out.append(EnvMesh.piece(MachineArt.loft([[-0.17, 0.05, 0.05, 0, 0, 2.0], [-0.13, 0.15, 0.1, 0, 0, 2.4], [-0.115, 0.17, 0.112, 0, 0, 2.6],
+				[0.115, 0.17, 0.112, 0, 0, 2.6], [0.13, 0.15, 0.1, 0, 0, 2.4], [0.17, 0.05, 0.05, 0, 0, 2.0]], 24), Transform3D(along, Vector3.ZERO)))
+			for x: float in [-0.112, 0.112]:
+				out.append(EnvMesh.piece(MachineArt.loft([[-0.004, 0.176, 0.118, 0, 0, 2.6], [0.004, 0.176, 0.118, 0, 0, 2.6]], 24), Transform3D(along, Vector3(x, 0, 0))))
+			out.append(EnvMesh.piece(MachineArt.loft([[-0.1, 0.19, 0.06, 0, 0.034, 2.2], [0.1, 0.19, 0.06, 0, 0.034, 2.2]], 20), Transform3D(along, Vector3.ZERO)))
+			for x: float in [-0.055, 0.0, 0.055]:
+				out.append(EnvMesh.piece(EnvMesh.box(Vector3(0.012, 0.006, 0.17), 0.003), Transform3D(Basis(), Vector3(x, 0.066, 0))))
+			for side: float in [-1.0, 1.0]:
+				var start := Vector3(side * 0.16, 0, 0)
+				out.append(EnvMesh.piece(StationKit.tube(PackedVector3Array([start, start + Vector3(side * 0.045, 0, 0), start + Vector3(side * 0.06, 0.004 * side, 0.003)]), 0.024, 14, true), Transform3D()))
+			var flange := Vector3(-0.2, 0, 0)
+			out.append(EnvMesh.piece(MachineArt.loft([[-0.004, 0.13, 0.06, 0, 0, 1.6], [0.004, 0.13, 0.06, 0, 0, 1.6]], 20), Transform3D(along, flange)))
+			for z: float in [-0.05, 0.05]:
+				out.append(MachineArt.turned(MachineArt.drum(0.0045, 0.04, 0.001), Vector3.RIGHT, flange + Vector3(-0.02, 0, z), 8))
+				out.append(MachineArt.turned(MachineArt.drum(0.009, 0.008, 0.002), Vector3.RIGHT, flange + Vector3(-0.012, 0, z), 6))
+			out.append(MachineArt.turned(MachineArt.drum(0.011, 0.018, 0.002), Vector3.UP, Vector3(-0.142, 0.03, 0.0), 6))
 	return out

@@ -53,6 +53,8 @@ const POINTS := {
 	&"hot_sold_night": [0.0, 3.0],
 	&"craft": [0.0, 4.0],
 	&"weapon_sold": [0.0, 15.0],
+	&"copper_stolen": [0.0, 4.0],
+	&"catalyst_stolen": [0.0, 9.0],
 }
 ## A real escape (the officer lost the player who still had the goods on him, PolicePatrol): this much
 ## on the street, at most once per ESCAPE_GAP seconds. (Dropping the goods to be let go earns nothing:

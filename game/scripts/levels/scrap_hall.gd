@@ -74,6 +74,7 @@ func _build_town() -> void:
 	add_child(Missions.new())
 	# The phone: jobs and deals from the people of the quarter (stage U20).
 	add_child(Deals.new())
+	_build_theft()
 	var fence := FenceCounter.new()
 	fence.position = ScrapHallSet.PAWN + Vector3(0, 0, ScrapHallSet.COUNTER_Z)
 	add_child(fence)
@@ -93,6 +94,13 @@ func _build_town() -> void:
 		offer.upgrade = TownShops.OFFERS[i][0]
 		offer.name = "Offer_%s" % offer.upgrade
 		offer.position = TownShops.offer_spot(i)
+		offer.rotation.y = PI
+		add_child(offer)
+	for i in TownShops.COUNTER_OFFERS.size():
+		var offer := ToolOffer.new()
+		offer.upgrade = TownShops.COUNTER_OFFERS[i][0]
+		offer.name = "Offer_%s" % offer.upgrade
+		offer.position = TownShops.counter_offer_spot(i)
 		offer.rotation.y = PI
 		add_child(offer)
 	var loans := BankCounter.new()
@@ -204,6 +212,38 @@ func _build_town() -> void:
 		elif arg == "--boost":
 			# Art check: the crew has had coffee and stew at the diner (the pills on the HUD).
 			CrewBoost.of(get_tree()).left = {&"coffee": 152.0, &"meal": 221.0}
+
+
+## Metal theft (stage U21): the cable yard in front of two bricked-up arches of the viaduct, and a
+## catalytic converter under every car parked in the quarter.
+func _build_theft() -> void:
+	var theft := MetalTheft.new()
+	add_child(theft)
+	CableYard.build(self, YARD_AT, theft)
+	var set := get_node_or_null(^"ScrapHallSet") as Node3D
+	var parked: Array = set.get_meta(&"parked", []) if set else []
+	for i in parked.size():
+		var model: String = parked[i][0]
+		var target := TheftTarget.new()
+		target.name = "Catalyst%d" % i
+		target.kind = TheftTarget.Kind.CATALYST
+		target.key = "car_%d" % i
+		target.transform = parked[i][1]
+		var body: Vector3 = ParkedVehicle.BODY[model]
+		# Under the floor behind the engine, where the pipe comes down from the manifold.
+		target.point = Vector3(body.x * 0.12, 0.3, 0.0)
+		target.alarm = i in MetalTheft.ALARMED
+		var car := CarAlarm.new()
+		car.body = body
+		car.alarmed = target.alarm
+		car.target = target
+		target.add_child(car)
+		add_child(target)
+		theft.add_target(target)
+
+
+## Where the cable yard stands: the west end of its front fence, on the pavement before bays 2 and 3.
+const YARD_AT := Vector3(-28.0, 0, 38.4)
 
 
 ## Art check: the crew has just bid on `unit`'s lot; the count stands still and the auctioneer's call
@@ -452,6 +492,16 @@ func _build_walkers() -> void:
 		[Vector3(alley, 0, TownStreets.BACK_NEAR + 0.9), 0.0],
 		[Vector3(alley, 0, TownStreets.BACK_KERB_N + 0.6), 0.0],
 	], 80.0)
+	# The track worker of the railway walks the back street along the viaduct, looks through the fence
+	# of the cable yard, then at the arches further on, and back: whoever cuts the yard's chain by day
+	# may well have him as a witness (stage U21).
+	var lane := TownStreets.BACK_KERB_N + 0.22
+	var yard_gate := YARD_AT + Vector3(CableYard.GATE_X, 0, 0)
+	walkers.add_round("Worker", {}, [
+		[Vector3(-37.0, 0, lane), 6.0, Vector3(-37.0, 0, TownStreets.VIADUCT_Z)],
+		[Vector3(yard_gate.x - 0.6, 0, lane), 9.0, yard_gate + Vector3(0, 0, 1.0)],
+		[Vector3(-6.0, 0, lane), 7.0, Vector3(-6.0, 0, TownStreets.VIADUCT_Z)],
+	], 20.0, 0.9)
 	_build_stall(walkers, west, east)
 
 
