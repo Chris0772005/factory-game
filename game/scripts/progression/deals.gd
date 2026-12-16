@@ -27,6 +27,9 @@ const SPOTS := {
 	&"alley": {name = "in der Gasse neben der Bank", at = Vector3(27.8, 0, 25.6), face = Vector3(0, 0, -1)},
 	&"viaduct_w": {name = "unter dem Viadukt, West", at = Vector3(-15.2, 0, 38.9), face = Vector3(0, 0, -1)},
 	&"viaduct_e": {name = "unter dem Viadukt, Ost", at = Vector3(21.0, 0, 38.9), face = Vector3(0, 0, -1)},
+	# Customers in town (stage U26): nobody waits in the quarter; the goods go in the boot of the
+	# crew's car and are delivered on the next trip through the eastern boom (CarTrip, OwnCar).
+	&"town": {name = "in der Stadt (mit dem Auto)", at = Vector3(44.5, 0, 39.7), face = Vector3(0, 0, 1), town = true},
 }
 
 ## The people who write. ladder: Reputation.TRADE (honest) or STREET; rank: from which rank on they
@@ -34,7 +37,8 @@ const SPOTS := {
 ## spots: where they meet; wants: what they ask for; count: [min, max] pieces; factor: pay per piece
 ## against the shop's price (Kowalski for honest goods, the pawnbroker for hot goods); hours: how
 ## long an accepted job holds (game hours); night: chance that the deal is for the night only
-## (21 to 5 o'clock, pays NIGHT_PAY more); lines: what they write (%s = the goods).
+## (21 to 5 o'clock, pays NIGHT_PAY more); lines: what they write (%s = the goods); car: writes only
+## once the crew owns a car (customers in town, stage U26: bigger orders, delivered by car trip).
 const CONTACTS := {
 	&"hilde": {name = "Oma Hilde", ladder = 0, rank = 0, model = "Granny", spots = [&"diner"],
 		wants = [&"scrap_candle", &"scrap_trophy", &"scrap_kettle", &"scrap_bikebell"], count = [1, 2], factor = 4.0, hours = 4.0,
@@ -62,6 +66,18 @@ const CONTACTS := {
 		lines = ["Man sagt, du kommst an %s. Ich zahl mehr als der Pfandleiher.",
 			"Ich brauch %s. Wo, steht unten. Und lass dich nicht verfolgen.",
 			"%s. Heute noch. Du weißt, wo."]},
+	&"brandt": {name = "Antiquar Brandt", ladder = 0, rank = 1, spots = [&"town"], car = true,
+		wants = [&"fine_trophy", &"fine_kettle", &"fine_candle", &"fine_coin"], count = [1, 2], factor = 4.5, hours = 8.0,
+		lines = ["Brandt, Antiquitäten in der Altstadt. Ein Sammler fragt nach %s. Bringen Sie es mit dem Wagen vorbei?",
+			"Für mein Schaufenster suche ich %s, sauber aufgearbeitet. Ich zahle über Marktpreis."]},
+	&"ohlsen": {name = "Werft Ohlsen", ladder = 0, rank = 0, spots = [&"town"], car = true,
+		wants = [&"scrap_pipe", &"scrap_kettle", &"junk_gear", &"junk_spring"], count = [4, 6], factor = 3.5, hours = 8.0,
+		lines = ["Ohlsen, Werft am Hafen. Wir brauchen %s für einen Kutter. Liefern Sie mit dem Auto?",
+			"Der Großhandel ist leer. Ich nehme %s, wenn Sie bis zum Hafen fahren."]},
+	&"hollaender": {name = "Der Holländer", ladder = 1, rank = 1, spots = [&"town"], car = true,
+		wants = [&"hot_copper", &"hot_catalyst", &"hot_plates", &"hot_cashbox"], count = [2, 3], factor = 1.8, hours = 6.0,
+		lines = ["Ich bin der, der am Hafen kauft. %s, im Kofferraum, keine Fragen.",
+			"Ein Container geht morgen raus. Mir fehlen %s. An der Brücke wird manchmal kontrolliert."]},
 }
 
 ## Seconds until the first message, and between messages.
@@ -120,12 +136,12 @@ func _ready() -> void:
 	# No phone behind the main menu, where the level only stands as a backdrop.
 	if DisplayServer.get_name() != "headless" and not (world and world.attract_mode):
 		add_child(PhoneUI.new())
-	if OS.get_cmdline_user_args().has("--deals"):
+	if OS.get_cmdline_user_args().has("--deals") or OS.get_cmdline_user_args().has("--deals=town"):
 		_demo.call_deferred()
 
 
 ## Check pictures: `-- --deals` gives the crew some standing, Rocco waiting in the passage and two
-## messages on the phone (with `--phone` it opens).
+## messages on the phone (with `--phone` it opens); `--deals=town` adds an order of the shipyard in town.
 func _demo() -> void:
 	await get_tree().create_timer(1.0).timeout
 	var rep := Reputation.of(get_tree())
@@ -152,6 +168,15 @@ func _demo() -> void:
 	m.spot = &"viaduct_w"
 	m.pay = pay_for(&"muetze", &"hot_pistol", 1, true)
 	m.text = "Ich brauch %s. Unter dem Viadukt. Und lass dich nicht verfolgen." % goods_text(&"hot_pistol", 1)
+	if OS.get_cmdline_user_args().has("--deals=town"):
+		# A customer in town on top (stage U26): newest message, accepted, half delivered.
+		var w := write(&"ohlsen")
+		w.kind = &"scrap_pipe"
+		w.count = 6
+		w.pay = pay_for(&"ohlsen", &"scrap_pipe", 6, false)
+		w.text = "Ohlsen, Werft am Hafen. Wir brauchen %s für einen Kutter. Liefern Sie mit dem Auto?" % goods_text(&"scrap_pipe", 6)
+		_answer(int(w.id), true)
+		w.done = 3
 	_publish()
 
 
@@ -220,8 +245,13 @@ func writers() -> Array[StringName]:
 			busy[o.who] = true
 	for id: StringName in CONTACTS:
 		var c: Dictionary = CONTACTS[id]
-		if not busy.has(id) and Reputation.rank_in(get_tree(), int(c.ladder)) >= int(c.rank):
-			out.append(id)
+		if busy.has(id) or Reputation.rank_in(get_tree(), int(c.ladder)) < int(c.rank):
+			continue
+		if bool(c.get("car", false)):
+			var car := OwnCar.of(get_tree())
+			if car == null or not car.owned():
+				continue
+		out.append(id)
 	return out
 
 
@@ -244,7 +274,8 @@ func write(who: StringName = &"") -> Dictionary:
 	# A meeting place that is free: two deals at one place would leave one of them undeliverable.
 	var taken := {}
 	for other in offers:
-		if int(other.state) <= State.ACTIVE:
+		# (The town is no single place: any number of customers there.)
+		if int(other.state) <= State.ACTIVE and not bool(SPOTS.get(other.spot, {}).get("town", false)):
 			taken[other.spot] = true
 	var free := (c.spots as Array).filter(func(s: StringName) -> bool: return not taken.has(s))
 	if free.is_empty():
@@ -373,7 +404,8 @@ func _complete(o: Dictionary, at: Vector3) -> void:
 	Missions.report(get_tree(), &"job_done" if ladder == Reputation.TRADE else &"deal_done", 1)
 	if ladder == Reputation.STREET:
 		var law := TownLaw.of(get_tree())
-		if law:
+		# (Customers in town take it far from the quarter: no heat here, like the fence at the harbour.)
+		if law and not bool(SPOTS.get(o.spot, {}).get("town", false)):
 			var seen := _officer_sees(at)
 			law.add_heat((SEEN_HEAT if seen else HANDOVER_HEAT) * Reputation.heat_factor(get_tree()))
 			if seen and world:
@@ -381,6 +413,36 @@ func _complete(o: Dictionary, at: Vector3) -> void:
 	if world and not world.attract_mode:
 		world.banner_all("DEAL ERLEDIGT" if ladder == Reputation.STREET else "AUFTRAG ERLEDIGT", Reputation.LADDERS[ladder].color,
 			"%s · +%d $" % [c.name, pay])
+
+
+## Host, at the end of a car trip: what lay in the boot (`kinds`) goes first to the customers in town
+## whose orders run. Returns {left: what nobody ordered (for the markets), lines: one per customer,
+## paid: what the finished orders paid (already paid out by _complete)}. A partly filled order keeps
+## running; the rest can come on the next trip.
+func deliver_town(kinds: Array, at: Vector3) -> Dictionary:
+	var left := kinds.duplicate()
+	var lines: Array[String] = []
+	var paid := 0
+	for o in active():
+		if not bool(SPOTS.get(o.spot, {}).get("town", false)) or not present(o):
+			continue
+		var given := 0
+		while missing(o) > 0 and left.has(o.kind):
+			left.erase(o.kind)
+			o.done = int(o.done) + 1
+			given += 1
+		if given == 0:
+			continue
+		var who: String = CONTACTS[o.who].name
+		if missing(o) <= 0:
+			_complete(o, at)
+			paid += int(o.pay)
+			lines.append("%s: Auftrag erledigt (%s) · +%d $" % [who, goods_text(o.kind, int(o.count)), int(o.pay)])
+		else:
+			lines.append("%s: %d von %d geliefert, Rest bis %s Uhr" % [who, int(o.done), int(o.count), TownClock.clock_text(fposmod(float(o.until), 24.0))])
+	if not lines.is_empty():
+		_publish()
+	return {left = left, lines = lines, paid = paid}
 
 
 ## Whether an officer on duty sees the place `at`: within 3 m whichever way he looks, within WATCHED m
@@ -408,6 +470,8 @@ func _place_spots() -> void:
 	if world == null or world.attract_mode:
 		return
 	for key: StringName in SPOTS:
+		if bool(SPOTS[key].get("town", false)):
+			continue
 		var spot := DealSpot.new()
 		spot.key = key
 		spot.name = "DealSpot_%s" % key

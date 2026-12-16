@@ -107,9 +107,11 @@ func _standing(world: FoundryLevel, rep: Reputation) -> void:
 
 
 func _spots(world: FoundryLevel, me: Player, deals: Deals) -> void:
-	_check(get_tree().get_nodes_in_group(DealSpot.GROUP).size() == Deals.SPOTS.size(), "every meeting place has its spot in the town")
+	# (Customers in town, stage U26, have no place in the quarter: their goods go by car.)
+	var places := Deals.SPOTS.keys().filter(func(k: StringName) -> bool: return not bool(Deals.SPOTS[k].get("town", false)))
+	_check(get_tree().get_nodes_in_group(DealSpot.GROUP).size() == places.size(), "every meeting place has its spot in the quarter")
 	var space := world.get_world_3d().direct_space_state
-	for key: StringName in Deals.SPOTS:
+	for key: StringName in places:
 		var at: Vector3 = Deals.SPOTS[key].at
 		var free := not me.test_move(Transform3D(Basis(), at + Vector3(0, 0.08, 0)), Vector3(0, 0.02, 0))
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3(0, 1.0, 0), at + Vector3(0, -0.6, 0)))
@@ -126,6 +128,7 @@ func _deals(world: FoundryLevel, me: Player, rep: Reputation, deals: Deals, cloc
 	var who := deals.writers()
 	_check(who.has(&"hilde") and who.has(&"jupp") and who.has(&"rocco") and who.has(&"muetze") and not who.has(&"lena"),
 		"Hilde, Jupp, Rocco and Mütze write; Lena only from the third trade rank (%s)" % [who])
+	_check(not who.has(&"ohlsen") and not who.has(&"brandt") and not who.has(&"hollaender"), "customers in town write only once the crew has a car")
 	var heard := []
 	deals.message.connect(func(o: Dictionary) -> void: heard.append(o.id))
 	var o := deals.write(&"rocco")
