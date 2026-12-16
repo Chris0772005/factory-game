@@ -21,7 +21,7 @@ const TRACKS := [
 		{stat = &"heap", goal = 1, reward = 150, text = "Schrottberg ganz abtragen"},
 	]},
 	{name = "Betrieb", color = Color("#5bb8e8"), list = [
-		{stat = &"earned", goal = 100, reward = 25, text = "Geld verdienen ($)"},
+		{stat = &"earned", goal = 100, reward = 25, text = "Geld verdienen"},
 		{stat = &"upgrade", goal = 1, reward = 30, text = "Ausbau kaufen"},
 		{stat = &"diner", goal = 1, reward = 15, text = "Bei Molly stärken (Diner)"},
 		{stat = &"stall_sold", goal = 3, reward = 40, text = "Am Verkaufstisch verkaufen"},
@@ -30,7 +30,7 @@ const TRACKS := [
 		{stat = &"wage", goal = 3, reward = 40, text = "Lohn an Helfer zahlen"},
 		{stat = &"job_done", goal = 2, reward = 50, text = "Nebenjobs erledigen (Handy)"},
 		{stat = &"digger_grab", goal = 30, reward = 80, text = "Bagger: Schaufeln laden", needs = &"excavator"},
-		{stat = &"earned", goal = 400, reward = 60, text = "Geld verdienen ($)"},
+		{stat = &"earned", goal = 400, reward = 60, text = "Geld verdienen"},
 		{stat = &"trip", goal = 1, reward = 50, text = "Mit dem Auto in die Stadt fahren", needs = &"car"},
 		{stat = &"truck_load", goal = 3, reward = 120, text = "LKW: Ladungen wegfahren", needs = &"truck"},
 	]},
@@ -60,12 +60,30 @@ var done: Array[int] = [0, 0, 0]
 var progress: Array[int] = [0, 0, 0]
 ## Total missions completed (for the HUD).
 var total := 0
+## The track "Unter der Hand" shows only once the crew has met hot goods (TownLaw.hot_found) or done
+## something of it: a newcomer at the scrap mountain is not asked to sell stolen goods before they know
+## what they are (polish of the first minutes, CLAUDE.md priority 1).
+var street_open := false
+const STREET := 2
 var _wait := [0.0, 0.0, 0.0]
 var _paying := false
 
 
 static func of(tree: SceneTree) -> Missions:
 	return tree.get_first_node_in_group(GROUP) as Missions if tree else null
+
+
+## Whether the panel shows track `t` (see street_open).
+func shown(t: int) -> bool:
+	return t != STREET or street_open or done[STREET] > 0 or progress[STREET] > 0
+
+
+## Host: the crew has met hot goods; the street track shows from now on.
+func open_street() -> void:
+	if street_open:
+		return
+	street_open = true
+	_publish()
 
 
 ## Something countable happened (host). Safe to call in any level.
@@ -158,6 +176,12 @@ func unearned(give: Callable) -> void:
 
 func note(stat: StringName, amount := 1) -> void:
 	var touched := false
+	# Hot goods can come without a find at the heap (a lot, a theft, the workbench): whatever counts for
+	# the street track shows it before it pays.
+	var street := current(STREET)
+	if not street_open and not street.is_empty() and street.stat == stat:
+		street_open = true
+		touched = true
 	for t in TRACKS.size():
 		var m := current(t)
 		if m.is_empty() or m.stat != stat:
@@ -204,16 +228,17 @@ func _physics_process(delta: float) -> void:
 func _publish() -> void:
 	changed.emit()
 	if Network.is_online() and multiplayer.is_server():
-		_sync.rpc(PackedInt32Array(done), PackedInt32Array(progress), total)
+		_sync.rpc(PackedInt32Array(done), PackedInt32Array(progress), total, street_open)
 
 
 func _on_peer_ready(id: int, _level: String) -> void:
 	if is_inside_tree() and multiplayer.is_server():
-		_sync.rpc_id(id, PackedInt32Array(done), PackedInt32Array(progress), total)
+		_sync.rpc_id(id, PackedInt32Array(done), PackedInt32Array(progress), total, street_open)
 
 
 @rpc("authority", "call_remote", "reliable")
-func _sync(d: PackedInt32Array, p: PackedInt32Array, n: int) -> void:
+func _sync(d: PackedInt32Array, p: PackedInt32Array, n: int, street: bool) -> void:
+	street_open = street
 	for t in mini(d.size(), done.size()):
 		done[t] = d[t]
 		progress[t] = p[t]
@@ -222,7 +247,7 @@ func _sync(d: PackedInt32Array, p: PackedInt32Array, n: int) -> void:
 
 
 func to_save() -> Dictionary:
-	return {done = done.duplicate(), progress = progress.duplicate(), total = total,
+	return {done = done.duplicate(), progress = progress.duplicate(), total = total, street = street_open,
 		sizes = TRACKS.map(func(track: Dictionary) -> int: return (track.list as Array).size())}
 
 
@@ -238,6 +263,8 @@ func load_save(v: Variant) -> void:
 		done[t] = _moved(t, maxi(0, int(d[t])) if t < d.size() else 0, size)
 		progress[t] = int(p[t]) if t < p.size() else 0
 	total = int(v.get("total", 0))
+	# (Saves from before: a crew that has done missions already knows its way around.)
+	street_open = bool(v.get("street", total > 0))
 	changed.emit()
 
 

@@ -268,6 +268,9 @@ func _alarm_remote(key: String, seconds: float) -> void:
 ## Host: a theft is through.
 func stolen(target: TheftTarget, thief: Player) -> void:
 	var world := get_tree().get_first_node_in_group(&"world") as GameWorld
+	var missions := Missions.of(get_tree())
+	if missions:
+		missions.open_street()
 	match target.kind:
 		TheftTarget.Kind.CABLE:
 			Missions.report(get_tree(), &"copper_stolen", 1)
