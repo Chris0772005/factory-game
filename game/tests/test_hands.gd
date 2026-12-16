@@ -135,7 +135,7 @@ func _wages(world: FoundryLevel, digger: HiredHand, missions: Missions) -> void:
 	await _frames(10)
 	_check(digger.state == HiredHand.State.WORKING and world.money == 22, "as soon as the money is there he takes it and goes on")
 	# Three minutes of wages are a mission of the business track.
-	missions.done[1] = 5
+	missions.done[1] = 6
 	missions.progress[1] = 0
 	_check(String(missions.current(1).get("stat", "")) == "wage", "the business track asks to keep hands at work")
 	world.add_money(100)
@@ -143,7 +143,7 @@ func _wages(world: FoundryLevel, digger: HiredHand, missions: Missions) -> void:
 	for i in 3:
 		digger._wage_left = 0.05
 		await _frames(10)
-	_check(world.money == money - 24 + 40 and missions.done[1] == 6, "three minutes of wages: the mission pays 40 $")
+	_check(world.money == money - 24 + 40 and missions.done[1] == 7, "three minutes of wages: the mission pays 40 $")
 	missions.done[1] = 4
 	missions.progress[1] = 0
 

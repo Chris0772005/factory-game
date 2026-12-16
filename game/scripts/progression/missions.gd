@@ -26,6 +26,7 @@ const TRACKS := [
 		{stat = &"diner", goal = 1, reward = 15, text = "Bei Molly stärken (Diner)"},
 		{stat = &"stall_sold", goal = 3, reward = 40, text = "Am Verkaufstisch verkaufen"},
 		{stat = &"lot_won", goal = 1, reward = 40, text = "Ein Lager-Los ersteigern"},
+		{stat = &"restored", goal = 2, reward = 60, text = "Funde restaurieren", needs = &"restore_bench"},
 		{stat = &"wage", goal = 3, reward = 40, text = "Lohn an Helfer zahlen"},
 		{stat = &"job_done", goal = 2, reward = 50, text = "Nebenjobs erledigen (Handy)"},
 		{stat = &"digger_grab", goal = 30, reward = 80, text = "Bagger: Schaufeln laden", needs = &"excavator"},
@@ -49,7 +50,7 @@ const TRACKS := [
 ## length of the list before]. A save from before keeps its mission and its round (see `_moved`).
 ## (Slot a mission in behind one without `needs`: `_moved` counts places, and a place whose mission
 ## is skipped for want of an upgrade would otherwise hand the old save the new mission instead.)
-const ADDED := [[1, 3, 6], [1, 4, 7], [0, 3, 5], [1, 5, 8], [2, 3, 5], [1, 6, 9], [2, 4, 6], [2, 5, 7], [2, 6, 8]]
+const ADDED := [[1, 3, 6], [1, 4, 7], [0, 3, 5], [1, 5, 8], [2, 3, 5], [1, 6, 9], [2, 4, 6], [2, 5, 7], [2, 6, 8], [1, 5, 10]]
 
 signal changed
 

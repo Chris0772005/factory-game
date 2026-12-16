@@ -13,6 +13,7 @@ const FURNACE_POS := Vector3(6.6, 0, -4.8)
 
 var _corner_built := false
 var _bench_built := false
+var _restore_built := false
 var _digger_built := false
 var _truck_built := false
 var _items_spawned := false
@@ -203,6 +204,10 @@ func _build_town() -> void:
 			# Art check: the hired hands at their work ("work"), or all three just hired and on their
 			# way to the yard ("come").
 			_debug_hands.call_deferred(arg.trim_prefix("--hands="))
+		elif arg.begins_with("--restore="):
+			# Art check: the restoration bench with a trophy on it, the worker at it in first person:
+			# "clean" brushing it, "polish" at the cloth wheel, "done" a fine trophy beside a raw one.
+			_debug_restore.call_deferred(arg.trim_prefix("--restore="))
 		elif arg == "--hunt":
 			# Art check: a Suchauftrag is running (its pill in the column under the money).
 			(func() -> void: (get_tree().get_first_node_in_group(&"search_hunts") as SearchHunt).start()).call_deferred()
@@ -573,6 +578,40 @@ func _apply_upgrades() -> void:
 	_ensure_machines()
 
 
+## Art check (`--restore=clean|polish|done`, stage U24): see the argument above.
+func _debug_restore(mode: String) -> void:
+	while local_player() == null:
+		await get_tree().process_frame
+	await get_tree().create_timer(1.5).timeout
+	add_money(500)
+	upgrades.buy(RestoreBench.UPGRADE)
+	await get_tree().physics_frame
+	var bench := get_tree().get_first_node_in_group(RestoreBench.GROUP) as RestoreBench
+	var me := local_player()
+	if bench == null or me == null:
+		return
+	var info := FoundryRules.find_info(&"scrap_trophy")
+	var trophy := spawn_item(&"scrap_trophy", info.color, info.size, 0.4, bench.to_global(RestoreBench.TURN + Vector3(0, 0.3, 0)))
+	await get_tree().physics_frame
+	bench._take(trophy)
+	var raw := spawn_item(&"scrap_trophy", info.color, info.size, 0.4, bench.to_global(Vector3(0.45, 1.05, 0.12)))
+	raw.rotation.y = 0.6
+	if mode == "polish" or mode == "done":
+		bench.mask.fill(Color(1, 0, 0))
+		bench._set_state(trophy.name, 2, [] as Array[Vector4], bench.mask.get_data())
+	if mode == "done":
+		bench.mask.fill(Color(1, 1, 0))
+		bench._finish()
+	me._do_teleport(bench.to_global(Vector3(RestoreBench.TURN.x - (0.35 if mode == "polish" else 0.0), 0.05, 0.75)))
+	await get_tree().create_timer(0.3).timeout
+	var look := (bench.to_global(RestoreBench.WHEEL if mode == "polish" else RestoreBench.TURN + Vector3(0, 0.08, 0)) - me.eye_position()).normalized()
+	if me._camera_rig:
+		me._camera_rig.yaw = atan2(look.x, look.z) - PI
+		me._camera_rig.pitch = asin(look.y)
+	if mode != "done":
+		Input.action_press(&"interact")
+
+
 ## Workbench, excavator with its skip, and the truck arrive when they are bought.
 func _ensure_machines() -> void:
 	if not _bench_built and has_upgrade(&"workbench"):
@@ -581,6 +620,12 @@ func _ensure_machines() -> void:
 		bench.position = ScrapHallSet.WORKBENCH_POS
 		add_child(bench)
 		_announce("WERKBANK STEHT!", "Hinten links in der Halle: Eimer mit Altblech, Federn, Schrauben hinbringen und F")
+	if not _restore_built and has_upgrade(RestoreBench.UPGRADE):
+		_restore_built = true
+		var restore := RestoreBench.new()
+		restore.position = ScrapHallSet.RESTORE_POS
+		add_child(restore)
+		_announce("RESTAURIERBANK STEHT!", "Hinten neben der Werkbank: Pokal, Kessel oder Leuchter auf den Drehteller legen, [F] halten")
 	if not _digger_built and has_upgrade(&"excavator"):
 		_add_digger()
 		_announce("DER BAGGER IST DA!", "Er lädt den Berg in die Mulde – an der Mulde F drücken, dann holt Kowalski sie ab")

@@ -235,7 +235,7 @@ func _deals(world: FoundryLevel, me: Player, rep: Reputation, deals: Deals, cloc
 	bucket._changed()
 	money = world.money
 	var trade := rep.points[0]
-	jobs.done[1] = 6
+	jobs.done[1] = 7
 	jobs.progress[1] = 0
 	jobs._wait = [0.0, 0.0, 0.0]
 	var h2 := law.heat
