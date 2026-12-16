@@ -8,6 +8,7 @@ extends Node3D
 ## stands below – the lowered ladle, a crucible or the floor. F again
 ## plugs it. Host simulates, peers mirror at 10 Hz. Faces +Z (the trough).
 
+const MODEL := "res://assets/models/machinery/cupola.glb"
 const SHAFT_RADIUS := 0.72
 const SHAFT_HEIGHT := 4.6
 const BATH_CAPACITY := 120.0
@@ -19,8 +20,17 @@ const CRANK_WINDOW_MS := 140
 ## Skip (charging bucket) at the foot, in local space: centre and inner size.
 const SKIP_POS := Vector3(1.35, 0.0, -0.1)
 const SKIP_SIZE := Vector3(0.95, 0.55, 0.8)
+## The skip's rails: from beside the charging box up past the charging door (at z = SKIP_POS.z +- 0.34).
+const SKIP_RAIL_FOOT := SKIP_POS + Vector3(SKIP_SIZE.x * 0.5 + 0.08, 0.0, 0.0)
+const SKIP_RAIL_TOP := Vector3(SHAFT_RADIUS + 0.17, SHAFT_HEIGHT - 0.4, SKIP_POS.z)
+## The bucket's lower wheels from its centre (tools/blender/cupola.py SKIP_WHEEL); they run on the rails' outer face.
+const SKIP_WHEEL := Vector3(-0.35, -0.08, 0.0)
 ## End of the tap trough (where the stream leaves it), local.
 const TROUGH_END := Vector3(0.0, 2.05, 1.42)
+## Where the iron leaves the trough: past its lip (the cast trough runs 12 cm beyond TROUGH_END).
+const TAP_LIP := TROUGH_END + Vector3(0.0, -0.035, 0.125)
+## Top of the ring girder's lower flange (tools/blender/cupola.py): the columns are bolted up through it.
+const BASE_GIRDER_TOP := 0.672
 const BLOWER_POS := Vector3(-1.45, 0.0, 0.25)
 
 var heat := 0.0
@@ -213,7 +223,7 @@ func _melt(delta: float) -> void:
 
 func _tap_flow(delta: float) -> void:
 	var litres := minf(bath, TAP_RATE * delta)
-	var from := to_global(TROUGH_END)
+	var from := to_global(TAP_LIP)
 	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 3.0)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	pour_target = hit.position if hit else from + Vector3.DOWN * 1.7
@@ -289,10 +299,15 @@ func _build_art() -> void:
 	var outline := PackedVector2Array([Vector2(0.0, 0.7), Vector2(r, 0.7), Vector2(r, SHAFT_HEIGHT - 0.3),
 		Vector2(r - 0.1, SHAFT_HEIGHT), Vector2(r - 0.18, SHAFT_HEIGHT)])
 	StationKit.add(self, StationKit.lathe(outline, 28, 40.0), shell)
+	# Columns, drop bottom, charging chute, spark arrester, trough and skip from Blender (tools/blender/cupola.py).
+	var kit := StationModel.parts(MODEL)
+	StationModel.add(self, kit, "cupola_columns", steel_dark())
+	StationModel.add(self, kit, "cupola_bottom", steel_dark())
+	StationModel.add(self, kit, "cupola_chute", shell)
+	StationModel.add(self, kit, "cupola_chute_dark", MachineArt.black_mat(), false, false)
+	StationModel.add(self, kit, "cupola_mesh", MachineArt.graphite_mat())
+	StationModel.add(self, kit, "cupola_hood", shell)
 	var rig := []
-	for k in 4:
-		var a := PI * 0.25 + k * PI * 0.5
-		rig.append(EnvMesh.piece(EnvMesh.box(Vector3(0.14, 0.72, 0.14), 0.01), Transform3D(Basis(), Vector3(sin(a) * (r - 0.1), 0.36, cos(a) * (r - 0.1)))))
 	for y: float in [1.0, 1.9, 2.8, 3.7]:
 		rig.append(EnvMesh.piece(StationKit.lathe(PackedVector2Array([Vector2(r, y - 0.05), Vector2(r + 0.025, y - 0.04),
 			Vector2(r + 0.025, y + 0.04), Vector2(r, y + 0.05)]), 28, 60.0), Transform3D()))
@@ -301,15 +316,10 @@ func _build_art() -> void:
 	rig.append(EnvMesh.piece(StationKit.tube(PackedVector3Array([BLOWER_POS + Vector3(0.3, 0.75, 0), Vector3(-r - 0.3, 1.32, 0.15), Vector3(-r - 0.1, 1.32, 0.1)]), 0.12, 10), Transform3D()))
 	StationKit.add_merged(self, rig, shell)
 	# Brick-lined tap trough and the glowing tap hole.
-	var trough := []
 	var mid := (Vector3(0, 2.22, r) + TROUGH_END) * 0.5
-	var dir := (TROUGH_END - Vector3(0, 2.22, r))
-	var basis := Basis.looking_at(dir.normalized(), Vector3.UP)
-	trough.append(EnvMesh.piece(EnvMesh.box(Vector3(0.36, 0.14, dir.length() + 0.1), 0.02), Transform3D(basis, mid)))
-	StationKit.add_merged(self, trough, brick)
+	StationModel.add(self, kit, "cupola_trough", steel_dark())
+	StationModel.add(self, kit, "cupola_trough_clay", brick)
 	var rails := []
-	for s: float in [-1.0, 1.0]:
-		rails.append(EnvMesh.piece(EnvMesh.box(Vector3(0.05, 0.12, dir.length() + 0.1), 0.01), Transform3D(basis, mid + basis.x * 0.17 * s + Vector3(0, 0.08, 0))))
 	# Brace from the shaft under the trough (the ladle goes under its end).
 	rails.append(EnvMesh.piece(StationKit.tube(PackedVector3Array([Vector3(0, 1.55, r), mid + Vector3(0, -0.08, 0)]), 0.04, 6), Transform3D()))
 	StationKit.add_merged(self, rails, shell)
@@ -328,12 +338,17 @@ func _build_art() -> void:
 	var paint := StationKit.metal("crane_paint", {paint_color = Color("#d9a521"), paint = 0.92, rust = 0.3, dents = 0.1,
 		roughness_paint = 0.5})
 	var skip_rig := []
-	var door := Vector3(r + 0.05, SHAFT_HEIGHT - 0.7, -0.1)
 	for s: float in [-1.0, 1.0]:
-		var foot := SKIP_POS + Vector3(SKIP_SIZE.x * 0.5 + 0.08, 0.0, s * 0.34)
-		var top := door + Vector3(0.12, 0.3, s * 0.34)
-		skip_rig.append(EnvMesh.piece(StationKit.tube(PackedVector3Array([foot, top]), 0.035, 6), Transform3D()))
-	skip_rig.append(EnvMesh.piece(EnvMesh.box(Vector3(0.12, 0.3, 0.5), 0.01), Transform3D(Basis(), door + Vector3(0.05, 0.1, 0))))
+		var foot := SKIP_RAIL_FOOT + Vector3(0, 0, s * 0.34)
+		var top := SKIP_RAIL_TOP + Vector3(0, 0, s * 0.34)
+		# A channel rail (one metre in the kit, along +Y) stretched from foot to top, its open side inwards.
+		var up := (top - foot)
+		var y := up.normalized()
+		var x := Vector3(0, 0, -s)
+		var z := x.cross(y)
+		if not kit.has("cupola_rail"):
+			break
+		skip_rig.append(EnvMesh.piece(kit["cupola_rail"][0], Transform3D(Basis(x, y * up.length(), z), foot), 0.7))
 	StationKit.add_merged(self, skip_rig, steel_dark())
 	var hopper := []
 	for side: Vector3 in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
@@ -342,7 +357,8 @@ func _build_art() -> void:
 	hopper.append(EnvMesh.piece(EnvMesh.box(Vector3(SKIP_SIZE.x, 0.04, SKIP_SIZE.z), 0.01), Transform3D(Basis(), SKIP_POS + Vector3(0, 0.02, 0))))
 	StationKit.add_merged(self, hopper, paint)
 	StationKit.label(self, "GICHTKÜBEL", Transform3D(Basis(), SKIP_POS + Vector3(0, SKIP_SIZE.y * 0.55, SKIP_SIZE.z * 0.5 + 0.03)), 56, Color("#2a2522"), 800, 0.0012)
-	StationKit.add(_skip_bucket, EnvMesh.box(Vector3(0.5, 0.3, 0.55), 0.03), steel_dark(), Transform3D())
+	StationModel.add(_skip_bucket, kit, "cupola_skip", steel_dark())
+	StationModel.add(_skip_bucket, kit, "cupola_skip_wheels", steel_dark())
 	# Blower: a cast housing with a big hand crank.
 	var housing := []
 	housing.append(EnvMesh.piece(EnvMesh.cylinder(0.42, 0.42, 0.34, 20), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), BLOWER_POS + Vector3(0, 0.55, 0))))
@@ -393,7 +409,7 @@ func _build_details() -> void:
 	var p2 := Vector3(-r - 0.1, 1.32, 0.1)
 	MachineDetail.flange(d, p0.lerp(p1, 0.22), p1 - p0, 0.18, 0.018, 8, 0.02, true)
 	MachineDetail.flange(d, p1.lerp(p2, 0.38), p2 - p1, 0.18, 0.018, 8, 0.02, true)
-	# Legs: a foot plate with four anchor bolts, and two bolts each way into the shaft's bottom ring.
+	# Legs: a foot plate with four anchor bolts; the head bolted to the ring girder.
 	for k in 4:
 		var a := PI * 0.25 + k * PI * 0.5
 		var foot := Vector3(sin(a), 0, cos(a)) * (r - 0.1)
@@ -401,9 +417,11 @@ func _build_details() -> void:
 		for sx: float in [-1.0, 1.0]:
 			for sz: float in [-1.0, 1.0]:
 				MachineDetail.bolt(d, foot + Vector3(sx * 0.1, 0.016, sz * 0.1), Vector3.UP, 0.024, true)
-		for y: float in [0.6, 0.67]:
-			MachineDetail.bolt(d, foot + Vector3(signf(foot.x) * 0.07, y, 0), Vector3(signf(foot.x), 0, 0), 0.02, true)
-			MachineDetail.bolt(d, foot + Vector3(0, y, signf(foot.z) * 0.07), Vector3(0, 0, signf(foot.z)), 0.02, true)
+		# The column's head is bolted up through the ring girder's lower flange (cupola.py: radius R - 0.06 .. R + 0.03).
+		var out := Vector3(sin(a), 0, cos(a))
+		var side := Vector3(cos(a), 0, -sin(a))
+		for t: float in [-0.045, 0.045]:
+			MachineDetail.bolt(d, out * (r - 0.04) + side * t + Vector3(0, BASE_GIRDER_TOP, 0), Vector3.UP, 0.02, true)
 	# Tap hole: a cast frame bolted over it (the glowing hole stands a little proud of it).
 	d.dark.append(EnvMesh.piece(EnvMesh.box(Vector3(0.34, 0.3, 0.03), 0.006), Transform3D(Basis(), Vector3(0, 2.25, r + 0.005)), 0.6))
 	for sx: float in [-1.0, 1.0]:
@@ -415,7 +433,7 @@ func _build_details() -> void:
 	var along := run.normalized()
 	var side := along.cross(Vector3.UP).normalized()
 	for s: float in [-1.0, 1.0]:
-		var cheek := (start + TROUGH_END) * 0.5 + Vector3(0, 0.08, 0) + side * s * 0.197
+		var cheek := (start + TROUGH_END) * 0.5 + Vector3(0, 0.08, 0) + side * s * 0.201
 		MachineDetail.rivet_row(d, cheek - along * run.length() * 0.42, cheek + along * run.length() * 0.42, 6, side * s, 0.016, true)
 	# Blower: the cover is bolted on all round, the foot is bolted down.
 	var hub := BLOWER_POS + Vector3(0, 0.55, 0.171)
@@ -457,10 +475,15 @@ func _update_art(delta: float) -> void:
 	elif heat <= 0.02 and _roar.playing:
 		_roar.stop()
 	_fan.rotation.z -= delta * (2.0 + 9.0 * minf(_crew, 3)) if _crew > 0 else 0.0
-	var door := Vector3(SHAFT_RADIUS + 0.25, SHAFT_HEIGHT - 0.55, -0.1)
-	var foot := SKIP_POS + Vector3(0, 0.2, 0)
+	# The bucket rides the rails upright, from just off the floor beside the box to under the chute's lip,
+	# and tips its load into the chute at the top.
+	var along := (SKIP_RAIL_TOP - SKIP_RAIL_FOOT).normalized()
+	var off := Vector3(along.y, -along.x, 0) * 0.085 - SKIP_WHEEL
+	var s0 := (0.2 - off.y) / along.y
+	var s1 := (3.6 - off.y) / along.y
 	var u := sin(_skip_anim * PI)
-	_skip_bucket.position = foot.lerp(door, u)
+	_skip_bucket.position = SKIP_RAIL_FOOT + along * lerpf(s0, s1, smoothstep(0.0, 0.85, u)) + off
+	_skip_bucket.rotation.z = smoothstep(0.85, 1.0, u) * 1.9
 	_skip_bucket.visible = _skip_anim > 0.0
 	var flowing := tap_open and bath > 0.0
 	if _tap_glow_mat:
@@ -468,7 +491,7 @@ func _update_art(delta: float) -> void:
 	_glow.light_energy = 2.4 if flowing else 0.0
 	_stream.flow = 1.0 if flowing else 0.0
 	if flowing:
-		_stream.set_endpoints(to_global(TROUGH_END), pour_target)
+		_stream.set_endpoints(to_global(TAP_LIP), pour_target)
 		_hiss.global_position = pour_target
 		if not _hiss.playing:
 			_hiss.play()
