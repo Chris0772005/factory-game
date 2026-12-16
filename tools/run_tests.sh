@@ -104,4 +104,6 @@ echo "== Network: the car (the mate drives, the host rides along, the boot) =="
 pair test_net_car 200 190 3 "NET CAR" --no-save
 echo "== Network: the restoration bench (the mate brushes, both see it; off and on again) =="
 pair test_net_restore 200 190 3 "NET RESTORE" --no-save
+echo "== Network: a trip into town (the mate drives through the boom, both see it go and come back) =="
+pair test_net_trip 200 190 3 "NET TRIP" --no-save
 exit $fail
