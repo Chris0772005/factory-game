@@ -124,6 +124,14 @@ func _run() -> void:
 	_check(corner_at >= 0.0 and corner_at < 12.0 * 60.0, "the foundry corner is bought within 12 minutes (%.1f min)" % (corner_at / 60.0))
 	_check(bought.has(&"gloves") and bought.has(&"shovel"), "gloves and shovel within the half hour")
 	_check(stuck == 0.0, "no dead end at the heap")
+	# Digging is the start, the foundry the way up: digging alone must not pay for the whole early tree.
+	_check(earned < 3500, "digging alone stays a start: under 3500 $ at Kowalski in 30 minutes (%d $)" % earned)
+	# One crucible of cans, cast at grade "Gut", against the same cans at Kowalski.
+	var litres := Crucible.CAPACITY
+	var cans := ceili(litres / float(FoundryRules.SCRAP[&"scrap_can"].amount))
+	var as_scrap := ScrapShop.scrap_pay(cans * FoundryRules.raw_price(&"scrap_can"))
+	var as_cast := FoundryRules.price(litres / MoldBox.LITRES_PER_M3 / MoldBox.CAST_THICKNESS, &"alu", 0.5)
+	_check(as_cast >= 10 * as_scrap, "a plain aluminium cast pays far more than its cans at Kowalski (%d $ against %d $)" % [as_cast, as_scrap])
 	_finish()
 
 

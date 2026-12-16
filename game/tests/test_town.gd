@@ -49,7 +49,7 @@ func _run() -> void:
 	_check(bucket.hot == 2 and bucket.worth == 8, "the bucket counts hot goods apart (%d hot, %d $)" % [bucket.hot, bucket.worth])
 	var money := world.money
 	shop.buy_bucket(bucket)
-	_check(world.money == money + 8 and bucket.count == 2 and bucket.hot == 2, "Kowalski buys the scrap and leaves the hot goods in the bucket")
+	_check(world.money == money + ScrapShop.scrap_pay(8) and bucket.count == 2 and bucket.hot == 2, "Kowalski buys the scrap and leaves the hot goods in the bucket")
 	# Pawnbroker: black-market price, heat goes up.
 	money = world.money
 	me._do_teleport(fence.global_position + Vector3(0, 0.05, -1.4))

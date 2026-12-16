@@ -57,8 +57,8 @@ func _standing(world: FoundryLevel, rep: Reputation) -> void:
 	for node in get_tree().get_nodes_in_group(TownCounter.GROUP):
 		if node is FenceCounter:
 			fence = node
-	_check(shop != null and fence is FenceCounter and shop.with_rank(100) == 100 and fence.price(&"hot_pistol") == FoundryRules.black_price(&"hot_pistol"),
-		"Kowalski and the pawnbroker pay their list prices")
+	_check(shop != null and fence is FenceCounter and shop.with_rank(100) == ScrapShop.scrap_pay(100) and fence.price(&"hot_pistol") == FoundryRules.black_price(&"hot_pistol"),
+		"Kowalski pays scrap price, the pawnbroker his list price")
 	# Honest work counts on the trade ladder, shady sales on the street.
 	Missions.report(get_tree(), &"scrap_sold", 10)
 	Missions.report(get_tree(), &"dig", 4)
@@ -94,14 +94,14 @@ func _standing(world: FoundryLevel, rep: Reputation) -> void:
 	_check(is_equal_approx(rep.points[0], trade + Reputation.MISSION_POINTS) and is_equal_approx(rep.points[1], 121.0 + Reputation.MISSION_POINTS),
 		"a business mission counts on the trade ladder, one under the hand on the street")
 	rep.add(Reputation.TRADE, 60.0 - rep.points[0])
-	_check(rep.rank(Reputation.TRADE) == 1 and shop.with_rank(100) == 105, "as a collector Kowalski pays 5 %% more (%d $ for 100 $)" % shop.with_rank(100))
+	_check(rep.rank(Reputation.TRADE) == 1 and shop.with_rank(100) == roundi(ScrapShop.scrap_pay(100) * 1.05), "as a collector Kowalski pays 5 %% more (%d $ for 100 $ list)" % shop.with_rank(100))
 	var bucket := get_tree().get_first_node_in_group(&"scrap_buckets") as ScrapBucket
 	if bucket:
 		bucket.contents = [&"scrap_kettle", &"scrap_ring"] as Array[StringName]
 		bucket._changed()
 		var money := world.money
 		shop.buy_bucket(bucket)
-		_check(world.money - money == roundi(37 * 1.05), "a bucket at the counter pays the higher price (%d $)" % (world.money - money))
+		_check(world.money - money == roundi(ScrapShop.scrap_pay(37) * 1.05), "a bucket at the counter pays the higher price (%d $)" % (world.money - money))
 	rep.ranked_up.disconnect(listen)
 	await _frames(1)
 
