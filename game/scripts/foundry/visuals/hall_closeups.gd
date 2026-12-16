@@ -13,6 +13,8 @@ var world: GameWorld
 var _shots: PackedStringArray = ["furnace"]
 var _out := "."
 var _extra: Array = []
+## `--burst=N`: N more frames of each shot, 3 frames apart (hall_<shot>_<k>.png), to see motion.
+var _burst := 0
 var _level := "scrap_hall"
 
 
@@ -23,6 +25,8 @@ func _ready() -> void:
 			_shots = arg.trim_prefix("--shots=").split(",")
 		elif arg.begins_with("--out="):
 			_out = arg.trim_prefix("--out=")
+		elif arg.begins_with("--burst="):
+			_burst = int(arg.trim_prefix("--burst="))
 		elif arg.begins_with("--upgrades="):
 			_extra = Array(arg.trim_prefix("--upgrades=").split(","))
 		elif arg.begins_with("--level="):
@@ -36,22 +40,30 @@ func _stage() -> void:
 	await get_tree().physics_frame
 	if _level == "scrap_hall":
 		world.upgrades.load_save(["foundry_corner", "workbench"] + _extra)
+	elif not _extra.is_empty():
+		world.upgrades.load_save(_extra)
 	await _frames(4)
-	var furnace: Furnace = world.find_children("*", "Furnace", true, false)[0]
-	furnace.heat = 0.9
+	# Halls without a hand furnace or moulds (the iron hall) still get their machine shots.
+	var furnaces := world.find_children("*", "Furnace", true, false)
+	var furnace: Furnace = furnaces[0] if not furnaces.is_empty() else null
+	var f := Vector3.ZERO
+	if furnace:
+		furnace.heat = 0.9
+		f = furnace.global_position
 	var molds := get_tree().get_nodes_in_group(&"molds")
-	var mold: MoldBox = molds[0]
-	mold.add_pattern(DrawingSamples.star().to_code())
+	var mold: MoldBox = molds[0] if not molds.is_empty() else null
+	if mold:
+		mold.add_pattern(DrawingSamples.star().to_code())
 	var me := world.local_player()
-	me.global_position = furnace.global_position + Vector3(4.0, 0.1, 4.0)
+	me.global_position = f + Vector3(4.0, 0.1, 4.0)
 	var cam := Camera3D.new()
 	cam.fov = 50
 	add_child(cam)
 	cam.add_child(OutlinePass.create())
 	cam.make_current()
-	var f := furnace.global_position
 	# A second, cold crucible on the floor in front of the furnace, to be seen whole.
-	world.spawn_entity({type = "crucible", pos = f + Vector3(0.9, 0.05, 1.3)})
+	if furnace:
+		world.spawn_entity({type = "crucible", pos = f + Vector3(0.9, 0.05, 1.3)})
 	await _frames(2)
 	var crucible: Crucible = null
 	for c: Crucible in get_tree().get_nodes_in_group(&"crucibles"):
@@ -59,18 +71,26 @@ func _stage() -> void:
 			crucible = c
 	if crucible == null:
 		crucible = get_tree().get_first_node_in_group(&"crucibles")
-	var m := mold.global_position
+	var m := mold.global_position if mold else f
 	var views := {
 		"furnace": [f + Vector3(1.9, 1.6, 2.2), f + Vector3(0.25, 0.55, 0)],
 		"front": [f + Vector3(-0.2, 1.3, 2.1), f + Vector3(0.0, 0.5, 0)],
 		"rim": [f + Vector3(0.55, 1.35, 0.85), f + Vector3(-0.1, 0.65, -0.1)],
 		"bellows": [f + Vector3(1.9, 0.95, 1.1), f + Vector3(1.0, 0.15, 0)],
 		"flue": [f + Vector3(-1.4, 1.7, -1.6), f + Vector3(0, 1.2, -0.6)],
-		"crucible": [crucible.global_position + Vector3(0.55, 0.55, 0.75), crucible.global_position + Vector3(0, 0.22, 0)],
 		"mold": [m + Vector3(1.4, 1.5, 1.8), m + Vector3(0, 0.35, 0)],
 		"mold_top": [m + Vector3(0.3, 2.0, 1.0), m + Vector3(0, 0.35, 0)],
 		"break": [m + Vector3(1.6, 1.4, 2.4), m + Vector3(0, 0.6, 0)],
 	}
+	if crucible:
+		views["crucible"] = [crucible.global_position + Vector3(0.55, 0.55, 0.75), crucible.global_position + Vector3(0, 0.22, 0)]
+	for iron: Node3D in world.find_children("*", "AutoIron", true, false):
+		var belt: Node3D = iron._belt
+		if belt:
+			var bx := belt.global_basis.x
+			var bz := belt.global_basis.z
+			views["iron_belt"] = [belt.global_position + bx * 1.2 + bz * 1.6 + Vector3(0, 0.9, 0), belt.global_position + bx * 1.0]
+			views["iron_drive"] = [belt.global_position - bz * 1.1 + bx * 0.9 + Vector3(0, 0.4, 0), belt.global_position + bx * 0.2 - bz * 0.3]
 	# Workshop stations, framed from their working side (local +z) wherever they stand.
 	for spec: Array in [["bench", "ModelBench", Vector3(0.9, 1.7, 1.6), Vector3(0, 0.8, 0)],
 			["vise", "ModelBench", Vector3(-0.25, 1.2, 0.85), Vector3(-0.5, 1.0, 0.38)],
@@ -84,7 +104,16 @@ func _stage() -> void:
 			["bucket", "ScrapBucket", Vector3(0.7, 1.1, 0.9), Vector3(0, 0.25, 0)],
 			["water", "WaterBucket", Vector3(0.6, 0.9, 0.8), Vector3(0, 0.2, 0)],
 			["hammer", "Hammer", Vector3(0.7, 1.0, 0.9), Vector3(0, 0.35, 0)],
-			["delivery", "CrateDelivery", Vector3(1.2, 1.4, 1.6), Vector3(0, 0.4, 0)]]:
+			["delivery", "CrateDelivery", Vector3(1.2, 1.4, 1.6), Vector3(0, 0.4, 0)],
+			["cupola", "CupolaFurnace", Vector3(3.2, 2.6, 4.2), Vector3(0, 1.8, 0)],
+			["skip_mid", "CupolaFurnace", Vector3(3.6, 1.6, 2.6), Vector3(1.6, 1.4, -0.1)],
+			["skip_top", "CupolaFurnace", Vector3(3.2, 3.6, 2.4), Vector3(1.1, 3.6, -0.1)],
+			["tap", "CupolaFurnace", Vector3(1.3, 2.4, 2.6), Vector3(0, 2.1, 1.0)],
+			["ladle", "Ladle", Vector3(1.4, 0.6, 1.8), Vector3(0, -0.1, 0)],
+			["ladle_gear", "Ladle", Vector3(1.9, 1.1, -1.6), Vector3(0.45, 0.7, -0.4)],
+			["ladle_yoke", "Ladle", Vector3(0.9, 1.7, 1.1), Vector3(0, 1.15, 0)],
+			["crane", "HallCrane", Vector3(4.0, 1.0, 5.0), Vector3(0, 3.5, 0)],
+			["moldline", "MoldLine", Vector3(3.0, 2.4, 4.0), Vector3(0, 0.6, 0)]]:
 		var found := world.find_children("*", spec[1], true, false)
 		if found.is_empty():
 			continue
@@ -107,9 +136,15 @@ func _stage() -> void:
 	for name in _shots:
 		var v: Array = views.get(name, views["furnace"])
 		cam.look_at_from_position(v[0], v[1])
-		if name == "break":
+		if name == "break" and mold:
 			mold._art.shatter()
 			await _frames(9)
+		elif name.begins_with("skip_"):
+			# The skip on its way up (mid) or tipping at the top; the animation runs down 0.32 in 12 frames.
+			var cupola := world.find_children("*", "CupolaFurnace", true, false)
+			if not cupola.is_empty():
+				cupola[0]._skip_anim = 0.42 if name == "skip_mid" else 0.82
+			await _frames(12)
 		else:
 			await _frames(12)
 		# Only the hall: no HUD, letters or menus over the picture.
@@ -118,6 +153,9 @@ func _stage() -> void:
 		await _frames(1)
 		get_viewport().get_texture().get_image().save_png(_out.path_join("hall_%s.png" % name))
 		print("Saved shot ", name)
+		for k in _burst:
+			await _frames(3)
+			get_viewport().get_texture().get_image().save_png(_out.path_join("hall_%s_%d.png" % [name, k]))
 	get_tree().quit()
 
 
