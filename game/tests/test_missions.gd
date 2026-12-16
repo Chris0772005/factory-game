@@ -31,6 +31,9 @@ func _run() -> void:
 	# Three missions run side by side.
 	var first := missions.current(0)
 	_check(first.stat == &"dig" and first.goal == 15 and missions.current(1).stat == &"earned" and missions.current(2).stat == &"hot_sold", "three tracks: dig, earn, sell under the counter")
+	_check(missions.shown(0) and missions.shown(1) and not missions.shown(2), "a new game shows two tracks: under the counter waits for the first hot find")
+	TownLaw.hot_found(world, &"hot_plates", heap.global_position)
+	_check(missions.shown(2) and bool(missions.to_save().street), "the first hot find opens it, and the save keeps that")
 	var money := world.money
 	missions.note(&"dig", 14)
 	_check(missions.current(0).progress == 14 and world.money == money, "progress counts, nothing paid yet")
