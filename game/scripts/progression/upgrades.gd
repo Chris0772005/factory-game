@@ -25,6 +25,8 @@ const CATALOG := [
 	# Tools for the metal thieves of the quarter (stage U21), on the hardware store's counter.
 	{id = &"bolt_cutter", name = "Bolzenschneider", desc = "Knackt Ketten und Schlösser, kneift dickes Kabel ab.", cost = 120, tier = 0, store = true, hall = true},
 	{id = &"hacksaw", name = "Metallsäge", desc = "Sägt einen Auspuff durch – laut, aber es geht.", cost = 180, tier = 0, store = true, hall = true},
+	# The crew's own car (stage U22): bought where it stands for sale at the kerb (OwnCar), not at a board.
+	{id = &"car", name = "Kiri '86 (gebraucht)", desc = "Eigenes Auto: fahren, Mitfahrer, Kofferraum für 6 Teile.", cost = 900, tier = 0, store = true, hall = true},
 	{id = &"conveyor", name = "Förderband", desc = "Band vom Schrottberg zum Ofen: Schrott drauflegen, er fährt von selbst hinein.", cost = 500, tier = 0},
 	{id = &"robot_arm", name = "Greifarm", desc = "Ein Roboterarm wühlt im Schrottberg und belädt das Förderband – ganz allein.", cost = 1200, tier = 0},
 	{id = &"auto_bellows", name = "Gebläseautomat", desc = "Ein Elektrogebläse hält den Ofen heiß, solange Schrott oder Schmelze da ist – nie mehr treten.", cost = 400, tier = 0},
@@ -71,7 +73,7 @@ static func catalog_for(tier: int, hall := false) -> Array:
 
 ## In the scrap hall everything for the foundry is only sold once the
 ## foundry corner stands (ids that work without it are listed here).
-const HALL_BASICS := [&"workbench", &"excavator", &"truck", &"excavator_fast", &"bucket_big", &"foundry_corner", &"gloves", &"shovel", &"magnet", &"detector", &"scrap_premium", &"bolt_cutter", &"hacksaw"]
+const HALL_BASICS := [&"workbench", &"excavator", &"truck", &"excavator_fast", &"bucket_big", &"foundry_corner", &"gloves", &"shovel", &"magnet", &"detector", &"scrap_premium", &"bolt_cutter", &"hacksaw", &"car"]
 
 
 func offered(u: Dictionary) -> bool:

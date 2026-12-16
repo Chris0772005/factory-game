@@ -192,7 +192,7 @@ func _physics_process(delta: float) -> void:
 			if _cars.size() < (NIGHT_CARS if night else MAX_CARS) and _entry_clear() and not _truck_out():
 				send_car()
 	var people := get_tree().get_nodes_in_group(&"players") + get_tree().get_nodes_in_group(PolicePatrol.GROUP) \
-		+ get_tree().get_nodes_in_group(TownWalkers.GROUP)
+		+ get_tree().get_nodes_in_group(TownWalkers.GROUP) + get_tree().get_nodes_in_group(OwnCar.GROUP)
 	var trucks := get_tree().get_nodes_in_group(ScrapTruck.GROUP)
 	for car in _cars.duplicate():
 		_drive(car, delta, people, trucks)
@@ -233,11 +233,14 @@ func _drive(car: Car, delta: float, people: Array, trucks: Array) -> void:
 	for node in people:
 		var rel := (node as Node3D).global_position - place
 		rel.y = 0.0
-		var ahead := rel.dot(dir) - car.size.x * 0.5
-		if ahead > -1.0 and ahead < LOOK and absf(rel.dot(right)) < car.size.z * 0.5 + PERSON_MARGIN:
+		# The crew's own car (stage U22) is in the way with all its length and width.
+		var half := OwnCar.BODY.x * 0.5 if node is OwnCar else 0.0
+		var wide := OwnCar.BODY.z * 0.5 if node is OwnCar else 0.0
+		var ahead := rel.dot(dir) - car.size.x * 0.5 - half
+		if ahead > -1.0 - half * 2.0 and ahead < LOOK and absf(rel.dot(right)) < car.size.z * 0.5 + PERSON_MARGIN + wide:
 			if maxf(ahead, 0.0) - 0.4 < room:
 				room = maxf(ahead, 0.0) - 0.4
-				by_player = node is Player
+				by_player = node is Player or node is OwnCar
 	for node in trucks:
 		var truck := node as ScrapTruck
 		# (On its way round the block it is not there.)
@@ -286,6 +289,31 @@ func _show(car: Car, delta: float) -> void:
 		var pace := clampf(car.v / CRUISE, 0.0, 1.2)
 		car.loop.pitch_scale = 0.72 + 0.5 * pace
 		car.loop.volume_db = lerpf(-22.0, -8.0, minf(pace, 1.0))
+
+
+## The lamps of a dressed car model: [mesh, surface, lit material] for each surface of lamp glass
+## (by its name, the cars) or of a body with a light map for its lamps (the van). Put the lit
+## material on as the surface's override to switch them on.
+static func lamp_glows(art: Node3D) -> Array:
+	var out: Array = []
+	for part in art.find_children("*", "MeshInstance3D", true, false):
+		var mi := part as MeshInstance3D
+		for surface in mi.mesh.get_surface_count() if mi.mesh else 0:
+			var mat := mi.mesh.surface_get_material(surface) as BaseMaterial3D
+			if mat == null:
+				continue
+			var label := mat.resource_name.to_lower()
+			var glass := label.contains("light") and not label.contains("paint")
+			if not glass and mat.emission_texture == null:
+				continue
+			var glow := mat.duplicate() as BaseMaterial3D
+			glow.emission_enabled = true
+			if glass:
+				glow.emission = Color.WHITE
+				glow.emission_texture = mat.albedo_texture
+			glow.emission_energy_multiplier = LAMP_GLOW
+			out.append([mi, surface, glow])
+	return out
 
 
 func _limit(s: float) -> float:
@@ -365,24 +393,7 @@ func _add_car(id: int, kind: int, paint: int, s: float, v: float) -> Car:
 				car.wheels.append([wheel, (wheel as Node3D).transform])
 			# The lamps: their glass glows by its own picture, and one beam lies on the road ahead
 			# (the car's nose points along its +X).
-			for part in art.find_children("*", "MeshInstance3D", true, false):
-				var mi := part as MeshInstance3D
-				for surface in mi.mesh.get_surface_count() if mi.mesh else 0:
-					var mat := mi.mesh.surface_get_material(surface) as BaseMaterial3D
-					if mat == null:
-						continue
-					# Lamp glass by its name (the cars), or a body with a light map for its lamps (the van).
-					var label := mat.resource_name.to_lower()
-					var glass := label.contains("light") and not label.contains("paint")
-					if not glass and mat.emission_texture == null:
-						continue
-					var glow := mat.duplicate() as BaseMaterial3D
-					glow.emission_enabled = true
-					if glass:
-						glow.emission = Color.WHITE
-						glow.emission_texture = mat.albedo_texture
-					glow.emission_energy_multiplier = LAMP_GLOW
-					car.lamps.append([mi, surface, glow])
+			car.lamps = lamp_glows(art)
 			car.beam = VehicleFinish.beam(car.node, Vector3(car.size.x * 0.5 - 0.15, 0.62, 0), Vector3(1.0, -0.1, 0.0), BEAM.x, BEAM.y, BEAM.z)
 			car.beam.distance_fade_enabled = true
 			car.beam.distance_fade_begin = 60.0

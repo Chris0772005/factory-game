@@ -93,6 +93,10 @@ var _since_floor := 0.0
 var _jump_wish := 1.0
 var _fp_legs: FirstPersonLegs
 var _carry_exception: PhysicsBody3D
+## The crew's car this worker sits in (stage U22), and which seat (0: at the wheel, 1: beside).
+var vehicle: OwnCar = null
+var seat := -1
+var _layer_before := 0
 
 
 func _ready() -> void:
@@ -198,6 +202,9 @@ func is_local() -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	if vehicle != null:
+		_ride(delta)
+		return
 	if is_local():
 		_read_input()
 		_move(delta)
@@ -222,6 +229,98 @@ func _physics_process(delta: float) -> void:
 	_model.working = working
 	_model.animate(delta, velocity, is_on_floor(), holding, _hand_target())
 	_update_hold_sounds(delta)
+
+
+## In the car: the worker sits in the seat on every peer (the car is where it is everywhere),
+## the one at home drives it or gets out.
+func _ride(delta: float) -> void:
+	if not is_instance_valid(vehicle):
+		vehicle = null
+		leave_car(global_position + Vector3(0, 0.3, 0))
+		return
+	global_transform = vehicle.seat_transform(seat, _model.hips_height())
+	facing = global_rotation.y
+	velocity = vehicle.linear_velocity if not vehicle.freeze else vehicle._goal_v
+	if is_local():
+		_drive_input(delta)
+		_broadcast_state(delta)
+	working = false
+	_model.working = false
+	_model.animate(delta, Vector3.ZERO, true, false, global_position)
+
+
+func _drive_input(delta: float) -> void:
+	var at_wheel := seat == 0 and vehicle.sim_peer == (multiplayer.get_unique_id() if Network.is_online() else 1)
+	if ui_locked:
+		if at_wheel:
+			vehicle.gas = 0.0
+			vehicle.steer_in = 0.0
+			vehicle.hand = true
+		return
+	if at_wheel:
+		vehicle.gas = Input.get_axis(&"move_back", &"move_forward")
+		vehicle.steer_in = Input.get_axis(&"move_right", &"move_left")
+		vehicle.hand = Input.is_action_pressed(&"jump")
+		# Seen from behind, the view swings round behind the car once it gets going.
+		if _camera_rig and not _camera_rig.first_person and vehicle.linear_velocity.length() > 2.5:
+			var nose := vehicle.global_transform.basis.z
+			var behind := atan2(nose.x, nose.z) - PI
+			_camera_rig.yaw = lerp_angle(_camera_rig.yaw, behind, 1.0 - exp(-1.2 * delta))
+	if Input.is_action_just_pressed(&"interact"):
+		_request(&"use_start")
+
+
+## Every peer: the worker takes seat `index` of `car` (OwnCar decides on the host).
+func enter_car(car: OwnCar, index: int) -> void:
+	release()
+	if vehicle and vehicle != car:
+		leave_car(global_position)
+	vehicle = car
+	seat = index
+	# (The [F] that got him in is never let go of in here.)
+	using = false
+	_station = null
+	_snapshots.clear()
+	if _layer_before == 0:
+		_layer_before = collision_layer
+	collision_layer = 0
+	add_collision_exception_with(car)
+	car.add_collision_exception_with(self)
+	velocity = Vector3.ZERO
+	var pose := car.seat_pose(index, _model.hips_height())
+	_model.seat_feet = pose[0]
+	_model.seat_hands.assign(pose[1])
+	_model.seated = true
+	global_transform = car.seat_transform(index, _model.hips_height())
+	reset_physics_interpolation()
+
+
+## Every peer: out of the car, standing at `at`.
+func leave_car(at: Vector3) -> void:
+	var car := vehicle
+	vehicle = null
+	seat = -1
+	using = false
+	_station = null
+	_snapshots.clear()
+	_model.seated = false
+	rotation = Vector3(0, facing, 0)
+	_do_teleport(at)
+	# The physics would take the jump from the seat to the door for a shove at that speed: the
+	# worker becomes solid again only once he stands outside.
+	await get_tree().create_timer(0.25, false, true).timeout
+	if not is_instance_valid(self) or not is_inside_tree() or vehicle != null:
+		return
+	if _layer_before != 0:
+		collision_layer = _layer_before
+		_layer_before = 0
+	if is_instance_valid(car):
+		remove_collision_exception_with(car)
+		car.remove_collision_exception_with(self)
+
+
+func seat_of_any() -> int:
+	return seat if vehicle else -1
 
 
 ## The carried thing sits close to the body: the two must not shove each
@@ -609,6 +708,8 @@ func _do_teleport(pos: Vector3) -> void:
 
 ## Hint text for the local HUD, e.g. "[F] Gießen".
 func current_hint() -> String:
+	if vehicle:
+		return vehicle.hint(self)
 	if holding:
 		var world := get_tree().get_first_node_in_group(&"world") as GameWorld
 		return world.held_hint(self) if world else ""
@@ -633,6 +734,8 @@ func _request(action: StringName) -> void:
 ## One-shot body animation for a request (PlayerModel.ACTIONS), or "" for none.
 ## Evaluated before the request runs, while `holding` still says what is in hand.
 func _action_anim(action: StringName) -> StringName:
+	if vehicle:
+		return &""
 	match action:
 		&"grab":
 			return &"pickup"
@@ -728,6 +831,9 @@ func _perform(action: StringName) -> void:
 		&"throw":
 			throw()
 		&"use_start":
+			if vehicle:
+				vehicle.leave(self)
+				return
 			using = true
 			if held and held.has_method("use_start"):
 				held.use_start(self)

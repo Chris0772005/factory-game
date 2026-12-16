@@ -28,6 +28,9 @@ var look := Vector2.ZERO
 var hips_offset := Vector3.ZERO
 ## Where the right foot goes beyond its place (skeleton space), for a kick or a stamp.
 var right_foot_offset := Vector3.ZERO
+## Where the left foot goes beyond its place (skeleton space): with the right one forward and up
+## onto the pedals when the worker sits at the wheel (stage U22).
+var left_foot_offset := Vector3.ZERO
 ## A straight arm may lengthen up to this factor to meet a far target (1 = never).
 var max_stretch := 1.04
 
@@ -49,7 +52,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 			push_warning("WorkerRig: skeleton is missing worker bones")
 			active = false
 			return
-	if not hips_offset.is_zero_approx() or not right_foot_offset.is_zero_approx() or absf(hinge) > 0.001:
+	if not hips_offset.is_zero_approx() or not right_foot_offset.is_zero_approx() or not left_foot_offset.is_zero_approx() or absf(hinge) > 0.001:
 		# The feet's places first, then the hips move and the legs are solved back onto them.
 		var left_foot := skel.get_bone_global_pose(_bones[&"LeftFoot"])
 		var right_foot := skel.get_bone_global_pose(_bones[&"RightFoot"])
@@ -57,6 +60,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 		skel.set_bone_pose_position(hips, skel.get_bone_pose_position(hips) + hips_offset)
 		if absf(hinge) > 0.001:
 			skel.set_bone_pose_rotation(hips, Quaternion(Vector3.RIGHT, hinge) * skel.get_bone_pose_rotation(hips))
+		left_foot.origin += left_foot_offset
 		_solve_leg(skel, _bones[&"LeftUpLeg"], _bones[&"LeftLeg"], _bones[&"LeftFoot"], left_foot)
 		right_foot.origin += right_foot_offset
 		_solve_leg(skel, _bones[&"RightUpLeg"], _bones[&"RightLeg"], _bones[&"RightFoot"], right_foot)

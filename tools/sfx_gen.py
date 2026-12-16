@@ -239,6 +239,29 @@ def main():
     f = np.where(x < 2.0, whoop, warble)
     tone = signal.square(2 * np.pi * np.cumsum(f) / SR, 0.5)
     save("car_alarm", loopable(low(tone, 3200) * 0.6, 0.02), 0.55)
+    # The crew's own car (stage U22, appended): a door shutting (a dull thump of the panel and the
+    # latch's click), the starter cranking until the engine catches, and the engine itself as a loop
+    # of four cylinders firing (the game sets its pitch by the revs; the road comes from car_loop).
+    d = 0.5
+    latch = modal(0.08, [(2300, 0.5, 0.015), (3400, 0.3, 0.01)])
+    panel = modal(d, [(95, 1.0, 0.09), (190, 0.4, 0.06), (420, 0.25, 0.04)])
+    save("car_door", mix(panel, pad(np.concatenate([np.zeros(int(SR * 0.012)), latch]), d) * 0.6, low(noise(d), 300, 3) * env(d, 0.001, 0.05) * 0.8), 0.85)
+    d = 1.6
+    x = t(d)
+    crank = np.zeros(len(x))
+    for k in range(7):
+        s0 = int(SR * (0.03 + 0.13 * k))
+        chug = modal(0.12, [(70, 0.8, 0.05), (140, 0.4, 0.04)]) + band(noise(0.12), 200, 900) * env(0.12, 0.002, 0.03) * 0.5
+        crank[s0 : s0 + len(chug)] += chug[: len(crank) - s0]
+    catch = np.clip((x - 0.95) / 0.08, 0, 1)
+    fire = sum(np.sin(2 * np.pi * 38.0 * k * x * (1.0 + 0.6 * np.clip((x - 0.95) / 0.3, 0, 1) * np.exp(-np.clip(x - 1.25, 0, 9) * 4))) / k ** 1.2 for k in range(1, 8))
+    save("car_start", crank * (1.0 - catch * 0.8) + fire * catch * 0.45, 0.8)
+    d = 2.0
+    x = t(d)
+    beat = 0.55 + 0.45 * np.sin(2 * np.pi * 26.0 * x) ** 2
+    engine = sum(np.sin(2 * np.pi * 26.0 * k * x + 0.3 * np.sin(2 * np.pi * 1.3 * x)) / k ** 1.1 for k in range(1, 9)) * beat
+    intake = band(noise(d), 120, 700) * beat * 0.35
+    save("car_engine", loopable(engine * 0.45 + intake, 0.1), 0.55)
 
 
 if __name__ == "__main__":
