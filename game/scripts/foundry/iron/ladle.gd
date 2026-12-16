@@ -26,6 +26,10 @@ const COOL_RATE := 0.006
 const MELT_RADIUS := 0.44
 ## Handwheel position (ladle space): on a shaft back from the gearbox.
 const WHEEL := Vector3(RADIUS + 0.24, PIVOT, -0.95)
+## Bail, gearbox, trunnions and handwheel, made in Blender (tools/blender/ladle.py, stage U25).
+const MODEL := "res://assets/models/machinery/ladle.glb"
+## The bail's top bar; the yoke above it holds the pin the crane hook runs under.
+const YOKE := 1.25
 
 var amount := 0.0
 var temperature := 0.0
@@ -276,31 +280,15 @@ func _build_art() -> void:
 		var r := lerpf(0.44, RADIUS, y / (HEIGHT - 0.06)) + 0.015
 		bands.append(EnvMesh.piece(StationKit.lathe(PackedVector2Array([Vector2(r, p + y - 0.04), Vector2(r + 0.01, p + y - 0.03),
 			Vector2(r + 0.01, p + y + 0.03), Vector2(r, p + y + 0.04)]), 32, 60.0), Transform3D()))
-	for s: float in [-1.0, 1.0]:
-		bands.append(EnvMesh.piece(EnvMesh.cylinder(0.07, 0.07, 0.16, 12), Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(s * (RADIUS + 0.08), 0, 0))))
 	StationKit.add_merged(_pivot, bands, steel)
-	# Bail: hangs from the hook, does not tip (child of the ladle, not the pivot).
-	var bail := PackedVector3Array()
-	var top := HANG - 0.08
-	var w := RADIUS + 0.2
-	for pt: Vector3 in [Vector3(-w, PIVOT, 0), Vector3(-w, top - 0.35, 0), Vector3(-0.25, top, 0), Vector3(0.25, top, 0),
-			Vector3(w, top - 0.35, 0), Vector3(w, PIVOT, 0)]:
-		bail.append(pt)
-	StationKit.add(self, StationKit.tube(bail, 0.045, 8), paint)
-	StationKit.add(self, EnvMesh.box(Vector3(0.18, 0.12, 0.12), 0.02), paint, Transform3D(Basis(), Vector3(0, top + 0.05, 0)))
-	# Worm gearbox on the bail; a shaft runs back to the handwheel.
-	StationKit.add(self, EnvMesh.box(Vector3(0.16, 0.3, 0.24), 0.02), paint, Transform3D(Basis(), Vector3(w + 0.04, PIVOT, 0)))
+	var kit := StationModel.parts(MODEL)
+	StationModel.add(_pivot, kit, "ladle_trunnions", steel)
+	# Bail, yoke and gearbox hang from the hook and do not tip (children of the ladle, not the pivot);
+	# a shaft runs from the gearbox's worm back to the handwheel.
+	StationModel.add(self, kit, "ladle_bail", paint)
+	StationModel.add(self, kit, "ladle_gearbox", paint)
 	StationKit.add(self, StationKit.tube(PackedVector3Array([Vector3(WHEEL.x, PIVOT, -0.1), WHEEL + Vector3(0, 0, 0.04)]), 0.03, 8), steel)
-	var rim := TorusMesh.new()
-	rim.inner_radius = 0.2
-	rim.outer_radius = 0.235
-	rim.rings = 24
-	StationKit.add(_wheel, rim, steel, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
-	var spokes := []
-	for k in 3:
-		spokes.append(EnvMesh.piece(EnvMesh.box(Vector3(0.025, 0.42, 0.02)), Transform3D(Basis(Vector3.BACK, k * PI / 3.0), Vector3.ZERO)))
-	spokes.append(EnvMesh.piece(EnvMesh.cylinder(0.04, 0.04, 0.08, 10), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO)))
-	StationKit.add_merged(_wheel, spokes, steel)
+	StationModel.add(_wheel, kit, "ladle_handwheel", steel)
 	var knob := StationKit.wood("ladle_knob", {base_color = Color("#6e4630")})
 	StationKit.add(_wheel, EnvMesh.cylinder(0.025, 0.025, 0.12, 8), knob, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0.2, -0.06)))
 	_build_details()
@@ -309,7 +297,7 @@ func _build_art() -> void:
 ## The small parts of the ladle (MachineDetail, TECH_SPEC Modul Y, Stufe U12). What tips with the
 ## shell hangs on the pivot: rivets round both hoops, a riveted seam down the back, the pads the
 ## trunnions are bolted to, a weld round the bottom, the maker's plate. What hangs still with the
-## bail: bolts through its head, the cover of the worm gear, a bearing cap on the far trunnion.
+## bail: bolts through its yoke, the cover of the worm gear, a bearing cap on the far trunnion.
 func _build_details() -> void:
 	var p := -PIVOT
 	var d := MachineDetail.Parts.new()
@@ -335,17 +323,18 @@ func _build_details() -> void:
 	MachineDetail.type_plate(_pivot, Transform3D(Basis(Vector3.UP.cross(pdir), Vector3.UP, pdir), pdir * (_shell_radius(0.44) + 0.004) + Vector3(0, p + 0.44, 0)),
 		"MM IRONWORKS", ["LADLE   TYPE L-50", "No. 0963"], Vector2(0.17, 0.1))
 	var fixed := MachineDetail.Parts.new()
-	var top := HANG - 0.08
 	var w := RADIUS + 0.2
+	# The yoke's cheeks are bolted through the bail's top bar.
 	for face: float in [-1.0, 1.0]:
 		for sx: float in [-1.0, 1.0]:
-			MachineDetail.bolt(fixed, Vector3(sx * 0.055, top + 0.05, face * 0.061), Vector3(0, 0, face), 0.02)
+			MachineDetail.bolt(fixed, Vector3(sx * 0.055, YOKE, face * 0.066), Vector3(0, 0, face), 0.02)
 	# Worm gear: its cover is bolted on all round (the side away from the shell).
 	for sy: float in [-1.0, 0.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
 			MachineDetail.bolt(fixed, Vector3(w + 0.121, PIVOT + sy * 0.115, sz * 0.09), Vector3.RIGHT, 0.018)
-	fixed.dark.append(EnvMesh.piece(EnvMesh.cylinder(0.085, 0.09, 0.06, 16), Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(-w - 0.03, PIVOT, 0)), 0.4))
-	MachineDetail.bolt_circle(fixed, Vector3(-w - 0.061, PIVOT, 0), Vector3.LEFT, 0.06, 4, 0.016, true, PI * 0.25)
+	# Bearing cap on the far eye (the eye reaches to -w - 0.035).
+	fixed.dark.append(EnvMesh.piece(EnvMesh.cylinder(0.085, 0.09, 0.06, 16), Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(-w - 0.065, PIVOT, 0)), 0.4))
+	MachineDetail.bolt_circle(fixed, Vector3(-w - 0.096, PIVOT, 0), Vector3.LEFT, 0.06, 4, 0.016, true, PI * 0.25)
 	MachineDetail.commit(self, fixed)
 
 
