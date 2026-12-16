@@ -228,6 +228,12 @@ static func alloy_for(mix: Dictionary) -> StringName:
 	return &"alu"
 
 
+## What one litre of melt fetches as a plain casting at grade "Gut" before the alloy: the yardstick
+## for pieces priced by their metal (Bell).
+static func price_per_litre() -> float:
+	return PRICE_PER_M2 / (MoldBox.LITRES_PER_M3 * MoldBox.CAST_THICKNESS)
+
+
 static func price(area_m2: float, alloy: StringName, s: float) -> int:
 	var alloy_mult: float = Alloys.TABLE.get(alloy, {}).get("value_mult", 1.0)
 	return maxi(1, roundi(area_m2 * PRICE_PER_M2 * alloy_mult * grade(s).mult))

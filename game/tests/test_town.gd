@@ -161,7 +161,7 @@ func _run() -> void:
 	_check(fence.toss_accepts(weapon) and not fence.toss_accepts(honest) and not desk.toss_accepts(weapon), "only the pawnbroker takes weapons")
 	_check(OrderBoard.fulfil(world, weapon) == 0, "the honest sell crate knows no dark orders")
 	money = world.money
-	var expect := weapon.value() * TownLaw.WEAPON_MULT + 160
+	var expect := weapon.value() * TownLaw.WEAPON_MULT + int(OrderBoard.template(&"dark_knuckles").reward)
 	law.heat = 0.0
 	_check(fence.toss_place(weapon), "the weapon changes hands at the counter")
 	await _frames(2)
