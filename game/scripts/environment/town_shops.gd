@@ -20,6 +20,8 @@ const HW_COUNTER_Z := 4.2
 const CLERK := Vector3(2.4, 0, 5.25)
 ## The tools on the bench: upgrade and place along it (ToolOffer).
 const OFFERS := [[&"detector", -4.7], [&"shovel", -3.9], [&"magnet", -3.1], [&"bucket_big", -2.3], [&"gloves", -1.55]]
+## The tools for the quarter's metal thieves lie on the clerk's counter (stage U21): upgrade and place.
+const COUNTER_OFFERS := [[&"bolt_cutter", 3.1], [&"hacksaw", 1.85]]
 ## Where a customer stands at the clerk's counter.
 const HW_CUSTOMER := Vector3(2.4, 0, 3.3)
 ## What fills the shelves behind the clerk (TownBlock.shelves).
@@ -84,6 +86,11 @@ static func post_spot() -> Transform3D:
 ## Where on the bench tool `index` of OFFERS lies (the level puts a ToolOffer there, turned to the room).
 static func offer_spot(index: int) -> Vector3:
 	return ScrapHallSet.HARDWARE + Vector3(float(OFFERS[index][1]), TOP, ScrapHallSet.HOUSE_D - TownBlock.WALL - 0.37)
+
+
+## Where on the clerk's counter tool `index` of COUNTER_OFFERS lies (turned to the room like the bench's).
+static func counter_offer_spot(index: int) -> Vector3:
+	return ScrapHallSet.HARDWARE + Vector3(float(COUNTER_OFFERS[index][1]), TOP, HW_COUNTER_Z + 0.05)
 
 
 ## Where the loan is asked for (the level puts a BankCounter there).

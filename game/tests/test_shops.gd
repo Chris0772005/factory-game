@@ -26,8 +26,8 @@ func _run() -> void:
 	var offers := {}
 	for node in get_tree().get_nodes_in_group(ToolOffer.GROUP):
 		offers[(node as ToolOffer).upgrade] = node
-	_check(me != null and missions != null and stall != null and loans != null and world.bank != null and offers.size() == 5,
-		"the quarter has a hardware store with five tools, a bank counter and the crew's stall")
+	_check(me != null and missions != null and stall != null and loans != null and world.bank != null and offers.size() == 7,
+		"the quarter has a hardware store with seven tools (two of them for thieves, U21), a bank counter and the crew's stall")
 	if me == null or missions == null or stall == null or loans == null or world.bank == null or offers.size() != 5:
 		_finish()
 		return

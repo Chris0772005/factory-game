@@ -49,6 +49,9 @@ const HOT := {
 	&"hot_gearknuckle": {name = "Zahnrad-Schlagring", color = Color("#6d6660"), size = Vector3(0.16, 0.04, 0.12), black = 20, reward = 2, weight = 0},
 	&"hot_baton": {name = "Federstock", color = Color("#5f5248"), size = Vector3(0.42, 0.05, 0.05), black = 22, reward = 2, weight = 0},
 	&"hot_zipgun": {name = "Rohrpistole", color = Color("#a8683c"), size = Vector3(0.3, 0.12, 0.05), black = 48, reward = 3, weight = 0},
+	# Stolen in the quarter (MetalTheft, stage U21), never found in the heap either.
+	&"hot_copper": {name = "Kupferkabel (geklaut)", color = Color("#b8693c"), size = Vector3(0.36, 0.11, 0.36), black = 65, reward = 8, weight = 0},
+	&"hot_catalyst": {name = "Katalysator (abgesägt)", color = Color("#a7a49c"), size = Vector3(0.46, 0.13, 0.2), black = 150, reward = 18, weight = 0},
 }
 ## Workbench recipes, most valuable first: what goes in, what comes out.
 const RECIPES := [

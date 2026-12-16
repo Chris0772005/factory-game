@@ -12,7 +12,7 @@ extends CharacterBody3D
 ## comes out of the station's door when it begins and walks back in when it ends. After dark every
 ## officer carries a torch.
 
-enum State { PATROL, LOOK, ALERT, CHASE, RETURN, OFF }
+enum State { PATROL, LOOK, ALERT, CHASE, RETURN, OFF, CALLED }
 
 const GROUP := &"police_patrols"
 const WALK_SPEED := 1.25
@@ -33,6 +33,13 @@ const COLLECT_RANGE := 3.5
 const CHASE_MAX := 25.0
 const EMPTY_HANDS_TIME := 2.0
 const EYE := Vector3(0, 1.55, 0)
+## Called to a place (a witness's call, a noise, a car alarm; stage U21): he hurries there at this
+## speed (m/s), looks round so long (s) and gives up after CALLED_MAX (s). Somebody seen at work at a
+## theft (MetalTheft.acting) is noticed this many times as fast as hot goods carried openly.
+const CALLED_SPEED := 2.8
+const CALLED_LOOK := 9.0
+const CALLED_MAX := 50.0
+const ACT_NOTICE := 3.0
 ## The Swat figure in police blue.
 const UNIFORM := {"Swat": Color("#1f3160"), "Swat_Black": Color("#14161c")}
 
@@ -77,6 +84,10 @@ var _torch: SpotLight3D
 var _layers := 0
 var _off := false
 var _home_time := 0.0
+var _called_at := Vector3.ZERO
+var _called_time := 0.0
+## The chase is for a theft he saw being done: no goods on them is no reason to let them go.
+var _for_act := false
 
 
 func _ready() -> void:
@@ -253,6 +264,8 @@ func _think(delta: float) -> void:
 				state = State.PATROL
 		State.CHASE:
 			_chase(delta)
+		State.CALLED:
+			_called(delta)
 		State.RETURN:
 			var back := _route_point()
 			_return_time += delta
@@ -270,6 +283,35 @@ func _think(delta: float) -> void:
 			_collect(2.6, true)
 
 
+## Host: somebody called him (or he heard something) at `at`: he goes and looks, unless he is busy
+## with a chase or off duty. Returns whether he goes.
+func investigate(at: Vector3) -> bool:
+	# (Busy with somebody he already watches, or on his way home after his shift: not now.)
+	if not Network.is_sim_authority() or state == State.CHASE or state == State.OFF or state == State.ALERT or not on_shift():
+		return false
+	if state != State.CALLED:
+		_say("Was ist da los?")
+	_called_at = at
+	_called_time = 0.0
+	_timer = CALLED_LOOK
+	state = State.CALLED
+	return true
+
+
+func _called(delta: float) -> void:
+	_called_time += delta
+	var there := global_position.distance_to(Vector3(_called_at.x, global_position.y, _called_at.z)) < 2.5
+	if not there:
+		there = _walk_to(_called_at, CALLED_SPEED * (1.0 + 0.2 * heat()), delta)
+	if there:
+		_stop()
+		rotation.y = lerp_angle(rotation.y, rotation.y + sin(_timer * 1.1) * 0.9, 1.0 - exp(-2.0 * delta))
+		_timer -= delta
+	if _timer <= 0.0 or _called_time > CALLED_MAX:
+		_return_time = 0.0
+		state = State.RETURN
+
+
 func _watch_players(delta: float) -> void:
 	var top := 0.0
 	var who := 0
@@ -280,6 +322,16 @@ func _watch_players(delta: float) -> void:
 		var s: float = _suspicion.get(id, 0.0)
 		var load := TownLaw.carried_hot(p)
 		var seen := false
+		var acting := MetalTheft.acting(p)
+		# (Not blind to it after letting somebody go: whoever starts again in front of him is seen.)
+		if acting and sees(p, SIGHT_OPEN * (1.0 + 0.5 * h), FOV_OPEN if state != State.CALLED else -0.3):
+			# Caught at it: a chain being cut, a car being sawn at.
+			s = minf(1.0, s + delta / NOTICE_TIME * ACT_NOTICE * (1.0 + h))
+			_suspicion[id] = s
+			if s > top:
+				top = s
+				who = id
+			continue
 		if not load.is_empty() and _blind <= 0.0:
 			if load.open:
 				seen = sees(p, SIGHT_OPEN * (1.0 + 0.5 * h), FOV_OPEN)
@@ -296,8 +348,10 @@ func _watch_players(delta: float) -> void:
 	alert = top
 	watching = who if top > 0.0 else 0
 	if top >= 1.0:
-		_start_chase(_player(who))
-	elif top > 0.15 and (state == State.PATROL or state == State.LOOK):
+		var suspect := _player(who)
+		_start_chase(suspect)
+		_for_act = suspect != null and MetalTheft.acting(suspect)
+	elif top > 0.15 and (state == State.PATROL or state == State.LOOK or state == State.CALLED):
 		state = State.ALERT
 
 
@@ -341,6 +395,10 @@ func _chase(delta: float) -> void:
 	var world := get_tree().get_first_node_in_group(&"world") as GameWorld
 	var law := TownLaw.of(get_tree())
 	var empty_handed := TownLaw.carried_hot(_target).is_empty()
+	var really_empty := empty_handed
+	if _for_act:
+		# He saw the theft: dropping the loot does not make it undone.
+		empty_handed = false
 	_chase_time += delta
 	_empty_time = _empty_time + delta if empty_handed else 0.0
 	if _lost < 0.3 and global_position.distance_to(_target.global_position) < CATCH_RANGE:
@@ -349,6 +407,11 @@ func _chase(delta: float) -> void:
 			_collect(COLLECT_RANGE + 2.0, false)
 			_say("Diesmal hast du Glück gehabt.")
 			_got_away(law)
+		elif law and world and _for_act and TownLaw.carried_hot(_target).is_empty():
+			law.caught_at_it(world, _target)
+			# The loot dropped on the way goes with him, and the work begun is undone.
+			_collect(COLLECT_RANGE + 2.0, false)
+			MetalTheft.interrupt(_target)
 		elif law and world:
 			law.arrest(world, _target)
 			_collect(COLLECT_RANGE, false)
@@ -368,7 +431,7 @@ func _chase(delta: float) -> void:
 		if _partners().is_empty():
 			_got_away(law)
 			# Lost with the goods still on them: a real escape, worth standing on the street.
-			if not empty_handed:
+			if not really_empty:
 				var rep := Reputation.of(get_tree())
 				if rep:
 					rep.escaped()
@@ -402,6 +465,7 @@ func _call_off() -> void:
 
 func _end_chase() -> void:
 	_target = null
+	_for_act = false
 	_suspicion.clear()
 	alert = 0.0
 	watching = 0

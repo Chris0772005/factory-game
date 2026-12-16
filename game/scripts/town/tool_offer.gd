@@ -21,6 +21,10 @@ const SHOW := {
 	&"magnet": {built = &"magnet", card = "ROPE MAGNET", reach = 0.2},
 	&"shovel": {scan = "rusted_spade_01", yaw = 180.0, lean = 9.0, back = 0.2, card = "SHOVEL", reach = 0.5},
 	&"detector": {scan = "metal_detector", yaw = 90.0, back = 0.05, card = "METAL DETECTOR", reach = 0.5},
+	# On the shop counter (stage U21). `lay` turns a piece over (degrees about x, y, z) before it is set
+	# down: the scans stand on end, a tool lies flat on the counter.
+	&"bolt_cutter": {scan = "bolt_cutters_01", lay = Vector3(-90.0, 0.0, -90.0), back = 0.08, card = "BOLT CUTTER", reach = 0.15},
+	&"hacksaw": {scan = "rusted_hacksaw", lay = Vector3(-90.0, 0.0, 0.0), back = 0.06, card = "HACKSAW", reach = 0.15},
 }
 
 ## The upgrade sold here (a key of SHOW).
@@ -125,6 +129,8 @@ func _build() -> void:
 			holder.transform = slope * Transform3D(Basis(), Vector3(0, plinth * 0.5, 0))
 		_goods.add_child(holder)
 		var piece := PhotoProp.stand(holder, show.scan, Vector3.ZERO, float(show.get("yaw", 0.0)), float(show.get("scale", 1.0)))
+		if piece and show.has("lay"):
+			_lay_flat(holder, piece, show.scan, show.lay, back)
 		if piece and show.has("albedo"):
 			_recolour(piece, load(String(show.albedo)) as Texture2D)
 	elif show.built == &"bucket":
@@ -154,6 +160,19 @@ func _build() -> void:
 	StationKit.label(self, String(show.card), card * Transform3D(Basis(), Vector3(0, 0.045, 0.005)), 54, ink, 700, 0.0006)
 	_price = StationKit.label(self, "%d $" % int(u.get("cost", 0)), card * Transform3D(Basis(), Vector3(0, -0.035, 0.005)), 88, ink, 800, 0.0006)
 	_sold = StationKit.label(self, "SOLD", card * Transform3D(Basis(Vector3.BACK, 0.2), Vector3(0, 0.0, 0.008)), 120, Color("#b3261e"), 800, 0.0007)
+
+
+## Turns `holder` by `lay` (degrees) and moves it so that `piece` (scan `pick`) rests on the counter,
+## centred over the place, `back` metres behind it.
+func _lay_flat(holder: Node3D, piece: Node3D, pick: String, lay: Vector3, back: float) -> void:
+	holder.rotation_degrees = lay
+	var bounds := PhotoProp.box(pick)
+	var to_goods := holder.transform * piece.transform
+	var box := AABB()
+	for i in 8:
+		var corner := to_goods * bounds.get_endpoint(i)
+		box = AABB(corner, Vector3.ZERO) if i == 0 else box.expand(corner)
+	holder.position += Vector3(-box.get_center().x, -box.position.y + 0.004, back - box.get_center().z)
 
 
 ## Gives every surface of `piece` the colour map `skin` (its other maps stay).
