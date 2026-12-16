@@ -35,7 +35,7 @@ const SPOTS := {
 ## The people who write. ladder: Reputation.TRADE (honest) or STREET; rank: from which rank on they
 ## write; model: their figure (the walker of that model steps out of its round while they wait);
 ## spots: where they meet; wants: what they ask for; count: [min, max] pieces; factor: pay per piece
-## against the shop's price (Kowalski for honest goods, the pawnbroker for hot goods); hours: how
+## against the list price (FoundryRules.raw_price for honest goods, the pawnbroker for hot goods); hours: how
 ## long an accepted job holds (game hours); night: chance that the deal is for the night only
 ## (21 to 5 o'clock, pays NIGHT_PAY more); lines: what they write (%s = the goods); car: writes only
 ## once the crew owns a car (customers in town, stage U26: bigger orders, delivered by car trip).
@@ -301,7 +301,7 @@ func write(who: StringName = &"") -> Dictionary:
 	return o
 
 
-## What the deal pays: the shop's price for the goods times the contact's factor (night deals more,
+## What the deal pays: the list price of the goods times the contact's factor (night deals more,
 ## honest jobs more with the crew's standing), in steps of 5 $.
 func pay_for(who: StringName, kind: StringName, count: int, night: bool) -> int:
 	var c: Dictionary = CONTACTS[who]

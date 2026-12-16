@@ -390,7 +390,7 @@ func held_hint(player: Node) -> String:
 	var unit := _lockup_near(player as Node3D)
 	if unit:
 		return unit.bucket_hint(self) if unit.state == StorageLockup.State.WON else unit.hint(player)
-	var load_text := "Eimer %d/%d · %d $" % [count, capacity(), worth]
+	var load_text := "Eimer %d/%d · %d $" % [count, capacity(), ScrapShop.scrap_pay(worth)]
 	if count == 0:
 		return "Eimer leer – neben den Schrottberg stellen (Linksklick) und wühlen"
 	var deal := _deal_near(player as Node3D)

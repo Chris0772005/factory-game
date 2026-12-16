@@ -31,7 +31,8 @@ const JUNK := {
 	&"junk_bolt": {name = "Schrauben", color = Color("#7c7772"), size = Vector3(0.12, 0.08, 0.12), price = 1},
 	&"junk_spring": {name = "Sprungfeder", color = Color("#75604f"), size = Vector3(0.12, 0.2, 0.12), price = 2},
 }
-## What the scrap dealer pays for raw finds (casting them first pays far more).
+## List value of raw finds: what collectors and the deals pay. Kowalski pays scrap price, a share
+## of it (ScrapShop.SCRAP_SHARE); casting them first pays far more.
 const RAW_PRICES := {&"scrap_can": 2, &"scrap_key": 3, &"scrap_pipe": 5, &"scrap_kettle": 12, &"scrap_tooth": 15, &"scrap_ring": 25,
 	&"scrap_trophy": 9, &"scrap_candle": 7, &"scrap_coin": 20, &"scrap_bikebell": 4}
 
@@ -75,7 +76,7 @@ const RESTORE := {
 	&"scrap_coin": {makes = &"fine_coin", steps = [&"clean"], dents = 0},
 }
 ## What the restoration bench makes: the same things, worked up. `from` is the raw find (its shape);
-## `price` what Kowalski pays (the stall pays YardStall.FIND_FACTOR times as much).
+## `price` its list value (the stall pays YardStall.FIND_FACTOR times as much).
 const FINE := {
 	&"fine_trophy": {from = &"scrap_trophy", name = "Pokal (restauriert)", color = Color("#efc95c"), size = Vector3(0.16, 0.26, 0.16), price = 42},
 	&"fine_kettle": {from = &"scrap_kettle", name = "Kupferkessel (aufgearbeitet)", color = Color("#d98447"), size = Vector3(0.3, 0.26, 0.3), price = 55},
@@ -128,7 +129,7 @@ static func roll_hot() -> StringName:
 	return &"hot_plates"
 
 
-## What the scrap dealer pays for one raw find.
+## List value of one raw find (Kowalski pays ScrapShop.scrap_pay of it).
 static func raw_price(kind: StringName) -> int:
 	if JUNK.has(kind):
 		return JUNK[kind].price
@@ -170,7 +171,7 @@ static func roll_crate() -> StringName:
 
 
 ## Base price per square metre of relief before alloy and grade multipliers.
-const PRICE_PER_M2 := 420.0
+const PRICE_PER_M2 := 1050.0
 
 
 ## Overall quality 0..1 from the steps the players controlled.

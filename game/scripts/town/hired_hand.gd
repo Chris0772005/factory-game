@@ -366,6 +366,7 @@ func dismiss() -> void:
 	var pay := 0
 	for kind in _load:
 		pay += FoundryRules.raw_price(kind)
+	pay = ScrapShop.scrap_pay(pay)
 	_paid_off = pay > 0
 	if world and pay > 0:
 		world.add_money(pay)

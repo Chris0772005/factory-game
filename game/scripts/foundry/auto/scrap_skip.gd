@@ -64,7 +64,7 @@ func haul(share: float) -> int:
 	var world := get_tree().get_first_node_in_group(&"world") as GameWorld
 	if world == null or count == 0:
 		return 0
-	var pay := roundi(worth * share)
+	var pay := roundi(ScrapShop.scrap_pay(worth) * share)
 	var pieces := count
 	count = 0
 	worth = 0
@@ -99,12 +99,12 @@ func _has_truck() -> bool:
 
 
 func hint(_player: Node) -> String:
-	var load_text := "Mulde %d/%d · %d $" % [count, CAPACITY, worth]
+	var load_text := "Mulde %d/%d · %d $" % [count, CAPACITY, ScrapShop.scrap_pay(worth)]
 	if count == 0:
 		return "Mulde leer – der Bagger lädt sie, oder Eimer hineinkippen"
 	if _has_truck():
 		return "%s · der LKW holt sie, wenn sie voll ist" % load_text
-	return "%s · [F] von Kowalski abholen lassen (%d $)" % [load_text, roundi(worth * CART_SHARE)]
+	return "%s · [F] von Kowalski abholen lassen (%d $)" % [load_text, roundi(ScrapShop.scrap_pay(worth) * CART_SHARE)]
 
 
 func interact(_player: Node) -> void:

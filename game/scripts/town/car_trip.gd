@@ -5,8 +5,8 @@ extends RefCounted
 ## somebody drives it up to it. The car rolls through and is gone for TIME seconds: in town what lies
 ## in the boot is sold where it fetches the most, and the car comes back through the gate.
 ##   Restored finds (FoundryRules.FINE) go to the antiques market in the old town: ANTIQUE times
-##   Kowalski's price (more than the stall in the quarter).
-##   Plain finds and junk go to a wholesaler: WHOLESALE times Kowalski's price.
+##   the list value (more than the stall in the quarter).
+##   Plain finds and junk go to a wholesaler: WHOLESALE times the list value.
 ##   Hot goods go to a fence down by the harbour: FENCE times the pawnbroker's price, without heat in
 ##   the quarter; but on the bridge the police check cars now and then (CHECK): then the hot goods are
 ##   gone and there is a fine.
