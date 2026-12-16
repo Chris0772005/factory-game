@@ -70,7 +70,8 @@ func add_round(model: String, colors: Dictionary, stops: Array, offset := 0.0, p
 ## stood there, how many rounds it has finished]. The same on every peer (the rounds run by one clock).
 func standing(index: int) -> Array:
 	var entry: Dictionary = _rounds[index]
-	var run := clock + float(entry.offset)
+	_where(entry)
+	var run := (float(entry.stare_from) if entry.has("stare_until") else clock) + float(entry.offset)
 	var t := fposmod(run, float(entry.total))
 	var lap := int(floor(run / float(entry.total)))
 	var legs: Array = entry.legs
@@ -99,7 +100,7 @@ func _physics_process(delta: float) -> void:
 		_sync -= delta
 		if _sync <= 0.0:
 			_sync = SYNC_EVERY
-			_set_clock.rpc(clock)
+			_set_clock.rpc(clock, _offsets())
 	# Whom the walkers give way to: the players, the officer on the beat and the crew's hired hands.
 	var players := get_tree().get_nodes_in_group(&"players") + get_tree().get_nodes_in_group(PolicePatrol.GROUP) \
 		+ get_tree().get_nodes_in_group(HiredHand.GROUP)
@@ -109,24 +110,10 @@ func _physics_process(delta: float) -> void:
 		var figure := entry.figure as TownFigure
 		if figure == null:
 			continue
-		var t := fposmod(clock + float(entry.offset), float(entry.total))
-		var at := Vector3.ZERO
-		var heading := Vector3.ZERO
-		var moving := false
-		for leg: Array in entry.legs:
-			var start: float = leg[0]
-			var wait: float = leg[1]
-			var walk: float = leg[2]
-			if t > start + wait + walk:
-				continue
-			var from: Vector3 = leg[3]
-			var to: Vector3 = leg[4]
-			var k := clampf((t - start - wait) / maxf(walk, 0.01), 0.0, 1.0)
-			at = from.lerp(to, k)
-			moving = t > start + wait and walk > 0.05
-			# Standing: towards what there is to look at. Walking: where the way goes.
-			heading = (to - from) if moving else ((leg[5] as Vector3) - from)
-			break
+		var where := _where(entry)
+		var at: Vector3 = where[0]
+		var heading: Vector3 = where[1]
+		var moving: bool = where[2]
 		# Every second one stays at home at night.
 		var home := night and index % 2 == 1
 		var elsewhere := away.has(entry.model)
@@ -158,9 +145,119 @@ func _physics_process(delta: float) -> void:
 		entry.facing = lerp_angle(float(entry.facing), atan2(forward.x, forward.z), minf(delta * 7.0, 1.0))
 		figure.rotation.y = entry.facing
 		figure.animate(delta, forward * float(entry.pace) if moving else Vector3.ZERO)
+		_show_stare(entry, figure)
 		if back:
 			# (Back from home in another place: no gliding across the street in between.)
 			figure.reset_physics_interpolation()
+
+
+## Where the walker of `entry` is now: [place, heading, walking]. A walker who stares at something
+## (`stare`) stands where it stopped and looks there.
+func _where(entry: Dictionary) -> Array:
+	var run := clock
+	if entry.has("stare_until"):
+		if clock < float(entry.stare_until):
+			run = float(entry.stare_from)
+		else:
+			# The fuss is over: the round goes on from where it stopped.
+			entry.offset = float(entry.offset) - (float(entry.stare_until) - float(entry.stare_from))
+			entry.erase("stare_until")
+			entry.erase("stare_from")
+			entry.erase("stare_at")
+			entry.erase("calls")
+	var t := fposmod(run + float(entry.offset), float(entry.total))
+	for leg: Array in entry.legs:
+		var start: float = leg[0]
+		var wait: float = leg[1]
+		var walk: float = leg[2]
+		if t > start + wait + walk:
+			continue
+		var from: Vector3 = leg[3]
+		var to: Vector3 = leg[4]
+		var k := clampf((t - start - wait) / maxf(walk, 0.01), 0.0, 1.0)
+		var moving := t > start + wait and walk > 0.05 and not entry.has("stare_at")
+		# Standing: towards what there is to look at. Walking: where the way goes. Staring: at that.
+		var heading := (to - from) if moving else ((leg[5] as Vector3) - from)
+		if entry.has("stare_at"):
+			heading = (entry.stare_at as Vector3) - from.lerp(to, k)
+		return [from.lerp(to, k), heading, moving]
+	return [Vector3.ZERO, Vector3.BACK, false]
+
+
+## The people out on the pavement now (not at home, not away at a meeting place): [round, place,
+## heading] each. The same on every machine, with or without figures (MetalTheft looks for
+## witnesses with it on the host).
+func people() -> Array:
+	var out: Array = []
+	var night := TownClock.is_night(get_tree())
+	for index in _rounds.size():
+		var entry: Dictionary = _rounds[index]
+		if away.has(entry.model) or (night and index % 2 == 1) or (entry.figure != null and bool(entry.home)):
+			continue
+		var where := _where(entry)
+		out.append([index, where[0], where[1]])
+	return out
+
+
+## Whether the walker of round `index` stares at something now.
+func staring(index: int) -> bool:
+	var entry: Dictionary = _rounds[index]
+	return entry.has("stare_until") and clock < float(entry.stare_until)
+
+
+## Host: the walker of round `index` stops for `seconds` and stares at `at` (a noise, a thief);
+## `calls`: and takes out a phone (MetalTheft: a witness who calls the police). Every machine.
+func stare(index: int, at: Vector3, seconds: float, calls := false) -> void:
+	if index < 0 or index >= _rounds.size():
+		return
+	var entry: Dictionary = _rounds[index]
+	_where(entry)
+	# Worked out on the host's clock and sent as it is, so every machine pauses the round alike.
+	var from := float(entry.stare_from) if entry.has("stare_until") else clock
+	var until := maxf(float(entry.get("stare_until", 0.0)), clock + seconds)
+	var call := calls or bool(entry.get("calls", false))
+	if Network.is_online() and multiplayer.is_server():
+		_stare.rpc(index, at, from, until, call)
+	else:
+		_stare(index, at, from, until, call)
+
+
+@rpc("authority", "call_local", "reliable")
+func _stare(index: int, at: Vector3, from: float, until: float, calls: bool) -> void:
+	if index < 0 or index >= _rounds.size():
+		return
+	var entry: Dictionary = _rounds[index]
+	_where(entry)
+	entry.stare_from = from
+	entry.stare_until = until
+	entry.stare_at = at
+	entry.calls = calls
+
+
+## The sign over a staring walker's head: "!" (yellow), "!!" (red) while calling the police.
+func _show_stare(entry: Dictionary, figure: TownFigure) -> void:
+	var sign := figure.get_node_or_null(^"Stare") as Label3D
+	var on := entry.has("stare_until") and clock < float(entry.stare_until)
+	if not on:
+		if sign:
+			sign.visible = false
+		return
+	if sign == null:
+		sign = Label3D.new()
+		sign.name = "Stare"
+		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sign.no_depth_test = true
+		sign.fixed_size = false
+		sign.pixel_size = 0.004
+		sign.font_size = 96
+		sign.outline_size = 18
+		sign.outline_modulate = Color(0, 0, 0, 0.85)
+		sign.position = Vector3(0, 2.15, 0)
+		figure.add_child(sign)
+	sign.visible = true
+	var calls := bool(entry.get("calls", false))
+	sign.text = "!!" if calls else "!"
+	sign.modulate = UITheme.BAD if calls else Color("#ffcf3f")
 
 
 ## Whether a player could see a figure standing at `at`.
@@ -179,6 +276,23 @@ func _in_view(at: Vector3) -> bool:
 
 
 @rpc("authority", "call_remote", "unreliable")
-func _set_clock(host_clock: float) -> void:
+func _set_clock(host_clock: float, offsets := PackedFloat32Array()) -> void:
 	if absf(host_clock - clock) > 0.3:
 		clock = host_clock
+	# Where each round stands after the stares so far (a peer who joined late missed them).
+	if offsets.size() == _rounds.size():
+		for i in _rounds.size():
+			var entry: Dictionary = _rounds[i]
+			if not entry.has("stare_until"):
+				entry.offset = offsets[i]
+
+
+## Every round's offset as the host has it (for `_set_clock`; a staring walker counts as through).
+func _offsets() -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for entry: Dictionary in _rounds:
+		var off := float(entry.offset)
+		if entry.has("stare_until"):
+			off -= float(entry.stare_until) - float(entry.stare_from)
+		out.append(off)
+	return out
