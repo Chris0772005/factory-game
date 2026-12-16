@@ -78,6 +78,8 @@ func _build_town() -> void:
 	_build_theft()
 	# The crew's own car, for sale at the kerb until bought (stage U23).
 	add_child(OwnCar.new())
+	# The way out of the quarter for it: a signpost at the eastern boom (CarTrip, stage U25).
+	CarTrip.build_sign(self)
 	var fence := FenceCounter.new()
 	fence.position = ScrapHallSet.PAWN + Vector3(0, 0, ScrapHallSet.COUNTER_Z)
 	add_child(fence)

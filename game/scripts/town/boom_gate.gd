@@ -1,8 +1,9 @@
 class_name BoomGate
 extends Node3D
 ## The boom across the street where the quarter ends. People stay inside
-## (the collider never opens); the pole lifts for the scrap truck and for the
-## cars that drive through (TownTraffic).
+## (the collider never opens); the pole lifts for the scrap truck, for the
+## cars that drive through (TownTraffic) and for the crew's own car on a trip
+## into town (CarTrip).
 
 const OPEN_RANGE := 13.0
 
@@ -48,5 +49,10 @@ func _process(delta: float) -> void:
 			open = true
 	for node in get_tree().get_nodes_in_group(TownTraffic.CAR_GROUP):
 		if (node as Node3D).global_position.distance_to(global_position) < OPEN_RANGE:
+			open = true
+	# The crew's own car on its way into town or back (CarTrip, stage U25).
+	for node in get_tree().get_nodes_in_group(OwnCar.GROUP):
+		var car := node as OwnCar
+		if car.trip >= 0.0 and car.visible and car.global_position.distance_to(global_position) < OPEN_RANGE:
 			open = true
 	_pole.rotation.x = lerp_angle(_pole.rotation.x, -1.35 if open else 0.0, 1.0 - exp(-3.5 * delta))

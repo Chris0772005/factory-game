@@ -4,7 +4,8 @@ extends Node
 ## drives it forwards, A/D steer, the brake stops it, from standstill it goes backwards. [F] again
 ## and the worker stands beside the door, the car rolls out and stands. What goes into the boot is
 ## gone from the street (no officer sees it) and comes out again with [F] at the back. Where it
-## stands and what lies in the boot survive the save file.
+## stands and what lies in the boot survive the save file. Driven up to the eastern boom it goes on
+## a trip into town and comes back with the boot sold (stage U25).
 
 var _failures := 0
 
@@ -40,6 +41,7 @@ func _run() -> void:
 	await _drive(world, me, car)
 	await _boot(world, me, car)
 	_save(car)
+	await _trip(world, me, car)
 	_finish()
 
 
@@ -158,6 +160,56 @@ func _save(car: OwnCar) -> void:
 	_check(car.global_position.distance_to(at) < 0.1 and car.boot.size() == OwnCar.BOOT_SPACE, "where it stands and the boot survive the save file")
 	OwnCar.load_save(get_tree(), {})
 	_check(car.global_position.distance_to(OwnCar.SALE_AT) < 0.2 and car.boot.is_empty(), "a new game puts it back for sale, the boot empty")
+
+
+## Stage U25: a trip into town. Driven up to the eastern boom, the car rolls through and is gone; in
+## town the boot is sold (restored finds at the antiques market, scrap at the wholesaler); it comes
+## back through the gate with the driver at the wheel and the money paid.
+func _trip(world: FoundryLevel, me: Player, car: OwnCar) -> void:
+	var sale := CarTrip.sell([&"hot_plates", &"scrap_pipe"], 0.9)
+	_check(not sale.seized and int(sale.total) == roundi(FoundryRules.black_price(&"hot_plates") * CarTrip.FENCE) + roundi(FoundryRules.raw_price(&"scrap_pipe") * CarTrip.WHOLESALE),
+		"in town: the fence at the harbour and the wholesaler pay (%d $)" % sale.total)
+	var caught := CarTrip.sell([&"hot_plates", &"scrap_pipe"], 0.05)
+	_check(caught.seized and int(caught.total) == roundi(FoundryRules.raw_price(&"scrap_pipe") * CarTrip.WHOLESALE) - CarTrip.FINE,
+		"a police check on the bridge: the hot goods are gone, a fine (%d $)" % caught.total)
+	_check(roundi(FoundryRules.raw_price(&"fine_trophy") * CarTrip.ANTIQUE) > YardStall.find_price(&"fine_trophy"),
+		"the antiques market pays more for a restored trophy than the stall")
+	car.boot.assign([&"fine_trophy", &"scrap_pipe", &"junk_gear"])
+	var expect: int = CarTrip.sell(car.boot, 0.9).total
+	car.global_transform = Transform3D(Basis(), CarTrip.GATE + Vector3(0, 0.3, -9.0))
+	car._goal = car.global_transform
+	await _frames(20)
+	me._do_teleport(car.door_point(0) + Vector3(0, 0.1, 0))
+	await _frames(3)
+	car.interact(me)
+	await _frames(3)
+	_check(me.vehicle == car and me.seat == 0, "at the wheel on the side street")
+	var money := world.money
+	Input.action_press(&"move_forward")
+	var ok := await _until(func() -> bool: return car.trip >= 0.0, 12.0)
+	Input.action_release(&"move_forward")
+	_check(ok, "driven up to the boom: off into town")
+	await _frames(int((CarTrip.ROLL + 1.0) * 60.0))
+	_check(not me.visible and me.vehicle == car, "the car is gone through the gate, the driver in it")
+	car.leave(me)
+	await _frames(2)
+	_check(me.vehicle == car, "nobody gets out in town")
+	_check(await _until(func() -> bool: return car.trip < 0.0, CarTrip.TIME + 5.0), "it comes back")
+	await _frames(5)
+	_check(world.money - money == expect, "the boot is sold: +%d $ (expected %d $)" % [world.money - money, expect])
+	_check(car.boot.is_empty(), "the boot is empty")
+	_check(car.global_position.distance_to(CarTrip.BACK) < 1.0 and car.global_basis.z.dot(Vector3.FORWARD) > 0.9, "back inside the gate, facing into the quarter")
+	_check(me.vehicle == car and me.seat == 0 and me.visible and not car.freeze, "the driver drives on")
+	await _frames(30)
+	_check(car.trip < 0.0, "and it does not set off again at once")
+
+
+func _until(cond: Callable, timeout_s: float) -> bool:
+	for i in int(timeout_s * 60):
+		if cond.call():
+			return true
+		await get_tree().physics_frame
+	return cond.call()
 
 
 func _items(world: FoundryLevel, kind: StringName) -> int:
