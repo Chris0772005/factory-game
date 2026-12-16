@@ -29,7 +29,7 @@ var hips_offset := Vector3.ZERO
 ## Where the right foot goes beyond its place (skeleton space), for a kick or a stamp.
 var right_foot_offset := Vector3.ZERO
 ## Where the left foot goes beyond its place (skeleton space): with the right one forward and up
-## onto the pedals when the worker sits at the wheel (stage U22).
+## onto the pedals when the worker sits at the wheel (stage U23).
 var left_foot_offset := Vector3.ZERO
 ## A straight arm may lengthen up to this factor to meet a far target (1 = never).
 var max_stretch := 1.04

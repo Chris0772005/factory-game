@@ -93,7 +93,7 @@ var _since_floor := 0.0
 var _jump_wish := 1.0
 var _fp_legs: FirstPersonLegs
 var _carry_exception: PhysicsBody3D
-## The crew's car this worker sits in (stage U22), and which seat (0: at the wheel, 1: beside).
+## The crew's car this worker sits in (stage U23), and which seat (0: at the wheel, 1: beside).
 var vehicle: OwnCar = null
 var seat := -1
 var _layer_before := 0

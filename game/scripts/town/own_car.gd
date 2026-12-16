@@ -1,6 +1,6 @@
 class_name OwnCar
 extends VehicleBody3D
-## The crew's own car (stage U22): a used Kiri '86 that stands for sale at the kerb of the main
+## The crew's own car (stage U23): a used Kiri '86 that stands for sale at the kerb of the main
 ## street with a card in its windscreen. Bought ([F] at a door, 900 $), anyone of the crew gets in
 ## at the left door to drive or at the right one to ride along; [F] again gets out. W/S give gas and
 ## brake (and reverse from standstill), A/D steer, the space bar pulls the hand brake. The boot

@@ -14,6 +14,8 @@ const BELT_WIDTH := 0.52
 const START_HEIGHT := 0.72
 const END_HEIGHT := 1.18
 const HOPPER := Vector3(0.7, 0.5, 0.7)
+## Scrap let go over the hopper's visible mouth (0.84 m plus the rim) falls in.
+const HOPPER_CATCH := 0.45
 const ARM_CYCLE := 3.4
 const UPPER := 1.05
 const FORE := 1.0
@@ -136,6 +138,7 @@ func _physics_process(delta: float) -> void:
 	_offset += BELT_SPEED * delta
 	if _belt_mat:
 		_belt_mat.set_shader_parameter(&"offset", _offset)
+		MachineArt.spin_belt(_belt, _offset)
 	var sim := Network.is_sim_authority()
 	for i in range(pieces.size() - 1, -1, -1):
 		var p: Array = pieces[i]
@@ -171,7 +174,7 @@ func _intake() -> void:
 		if not mixed and not FoundryRules.SCRAP.has(item.kind):
 			continue
 		var d := item.global_position - _start
-		if Vector2(d.x, d.z).length() < HOPPER.x * 0.5 and d.y > -0.3 and d.y < HOPPER.y + 0.3:
+		if Vector2(d.x, d.z).length() < HOPPER_CATCH and d.y > -0.3 and d.y < HOPPER.y + 0.3:
 			add_piece(item.melt_mix() if mixed else item.kind)
 			item.queue_free()
 
@@ -327,7 +330,6 @@ func _build_belt_art() -> void:
 	var paint := MachineArt.galv_mat()
 	var steel := MachineArt.steel_mat()
 	var dark := MachineArt.graphite_mat()
-	var yellow := MachineArt.galv_mat()
 	var half := BELT_WIDTH * 0.5
 	_belt_mat = MachineArt.conveyor(_belt, length, BELT_WIDTH)
 	_frame = Node3D.new()
@@ -357,37 +359,23 @@ func _build_belt_art() -> void:
 		Vector3((tops[0].x + tops[1].x) * 0.5, 0.2, (tops[0].z + tops[1].z) * 0.5))))
 	StationKit.add_merged(_frame, legs, paint)
 	StationKit.add_merged(_frame, feet, steel)
-	# Hopper: four sloped plates over the belt foot, hazard edge, stencil.
-	var hopper := []
+	# Hopper from Blender (tools/blender/conveyor.py): sloped 4 mm plates, ribs, welded corners, striped rim.
+	var kit := StationModel.parts(MachineArt.CONVEYOR)
 	var hb := _start + Vector3(0, 0.1, 0)
 	var basis := Basis.looking_at(-_dir, Vector3.UP)
+	var at := Transform3D(basis, hb)
+	var dark_bits := []
+	StationKit.add(_frame, kit["cv_hopper"][0], paint, at * (kit["cv_hopper"][1] as Transform3D))
+	StationKit.add(_frame, kit["cv_hopper_yellow"][0], MachineArt.yellow_mat(), at * (kit["cv_hopper_yellow"][1] as Transform3D))
+	StationKit.add(_frame, kit["cv_hopper_black"][0], dark, at * (kit["cv_hopper_black"][1] as Transform3D))
 	for k in 4:
 		var side := Basis(Vector3.UP, k * PI * 0.5)
-		var plate := Transform3D(basis * side * Basis(Vector3.RIGHT, -0.38), hb + basis * side * Vector3(0, 0.2, -HOPPER.x * 0.5 + 0.06))
-		hopper.append(EnvMesh.piece(EnvMesh.box(Vector3(HOPPER.x - 0.02, 0.46, 0.015), 0.004), plate))
-	var black_bits := []
-	var edge := []
-	for k in 4:
-		var side := Basis(Vector3.UP, k * PI * 0.5)
-		var tilt := basis * side * Basis(Vector3.RIGHT, -0.38)
-		for r: float in [-0.22, 0.0, 0.22]:
-			hopper.append(EnvMesh.piece(EnvMesh.box(Vector3(0.025, 0.4, 0.02), 0.006), Transform3D(tilt, hb + basis * side * Vector3(r, 0.2, -HOPPER.x * 0.5 + 0.045))))
-		# Striped rim: seven yellow and black blocks per side.
-		for q in 7:
-			var seg := EnvMesh.piece(EnvMesh.box(Vector3((HOPPER.x + 0.14) / 7.0 + 0.002, 0.034, 0.034), 0.008), Transform3D(basis * side,
-				hb + basis * side * Vector3((q - 3) * (HOPPER.x + 0.14) / 7.0, 0.42, -HOPPER.x * 0.5 - 0.02)))
-			if q % 2 == 0:
-				edge.append(seg)
-			else:
-				black_bits.append(seg)
 		# A strut from the rim corner down to the floor.
-		var corner := hb + basis * side * Vector3(HOPPER.x * 0.5 + 0.03, 0.4, -HOPPER.x * 0.5 - 0.03)
+		var corner := hb + basis * side * Vector3(0.437, 0.42, -0.437)
 		StationKit.add(_frame, MachineArt.pipe(PackedVector3Array([corner, Vector3(corner.x, 0.03, corner.z)]), 0.016, 8), paint)
-		black_bits.append(MachineArt.turned(MachineArt.foot_pad(), Vector3.UP, Vector3(corner.x, 0, corner.z), 14))
-	StationKit.add_merged(_frame, hopper, paint)
-	StationKit.add_merged(_frame, edge, yellow)
-	StationKit.add_merged(_frame, black_bits, dark)
-	StationKit.label(_frame, "SCHROTT", Transform3D(basis * Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, 0.38), hb + basis * Vector3(0, 0.2, HOPPER.x * 0.5 - 0.05)), 48, Color("#f0e2c4"), 800, 0.0012)
+		dark_bits.append(MachineArt.turned(MachineArt.foot_pad(), Vector3.UP, Vector3(corner.x, 0, corner.z), 14))
+	StationKit.add_merged(_frame, dark_bits, dark)
+	StationKit.label(_frame, "SCHROTT", Transform3D(basis * Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, -0.425), hb + basis * Vector3(0, 0.2, 0.314)), 48, Color("#f0e2c4"), 800, 0.0012)
 	# Control box on a post with a status lamp, a stop button and a cable.
 	var post := _start + _belt.global_basis.z * (half + 0.45) + _dir * 0.55
 	post.y = 0.0

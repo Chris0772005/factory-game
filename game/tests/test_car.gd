@@ -1,5 +1,5 @@
 extends Node
-## Stage U22, headless: the crew's own car. It stands for sale at the kerb; without the money it
+## Stage U23, headless: the crew's own car. It stands for sale at the kerb; without the money it
 ## stays there, with it [F] buys it. [F] at the left door puts the worker at the wheel; the gas
 ## drives it forwards, A/D steer, the brake stops it, from standstill it goes backwards. [F] again
 ## and the worker stands beside the door, the car rolls out and stands. What goes into the boot is

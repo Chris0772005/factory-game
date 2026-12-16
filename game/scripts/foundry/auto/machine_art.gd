@@ -3,6 +3,8 @@ class_name MachineArt
 ## housings (loft), ribbed hoses, finned servo motors, bolt circles, and the
 ## complete six-axis style grab arm. Pure presentation.
 
+const CONVEYOR := "res://assets/models/machinery/conveyor.glb"
+
 
 ## Smooth housing swept along +Z. Each section is [z, width, height, x, y,
 ## power]: a superellipse (power 2 = ellipse, 4 = soft box) centred on (x, y).
@@ -399,30 +401,47 @@ static func conveyor(belt: Node3D, length: float, width: float) -> ShaderMateria
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/fx_belt.gdshader")
 	StationKit.add(belt, st.commit(), mat)
-	# Drums with shafts, return rollers, the discharge lip.
-	var turning := []
-	for x: float in [0.0, length]:
-		turning.append(turned(drum(drum_r - 0.004, width - 0.03, 0.006), Vector3.BACK, Vector3(x, -0.03, -half + 0.015), 24))
-		turning.append(turned(drum(0.02, width + 0.17, 0.004), Vector3.BACK, Vector3(x, -0.03, -half - 0.085), 12))
-	for k in int(length / 0.42):
-		turning.append(turned(drum(0.022, width - 0.03, 0.004), Vector3.BACK, Vector3(0.3 + k * 0.42, -0.128, -half + 0.015), 12))
-	turning.append(EnvMesh.piece(EnvMesh.box(Vector3(0.2, 0.012, width - 0.05), 0.004), Transform3D(Basis(Vector3.BACK, -0.75), Vector3(length + 0.13, -0.06, 0))))
-	# Side channels: web, two flanges, bolts; bearing blocks at the drums.
-	var frame := []
-	var blocks := []
-	for s: float in [-1.0, 1.0]:
-		frame.append(EnvMesh.piece(EnvMesh.box(Vector3(length + 0.3, 0.19, 0.014), 0.005, 2), Transform3D(Basis(), Vector3(length * 0.5, -0.03, s * (half + 0.012)))))
-		for y: float in [0.058, -0.118]:
-			frame.append(EnvMesh.piece(EnvMesh.box(Vector3(length + 0.3, 0.014, 0.055), 0.005, 2), Transform3D(Basis(), Vector3(length * 0.5, y, s * (half + 0.032)))))
-		var axis := Vector3.BACK if s > 0.0 else Vector3.FORWARD
-		for k in int(length / 0.3):
-			turning.append_array(bolt_circle(axis, Vector3(0.42 + k * 0.3, -0.03, s * (half + 0.019)), 0.0, 1, 0.011))
-		for x: float in [0.0, length]:
-			blocks.append(EnvMesh.piece(EnvMesh.box(Vector3(0.13, 0.11, 0.045), 0.015, 3), Transform3D(Basis(), Vector3(x, -0.03, s * (half + 0.042)))))
-			turning.append(turned(cap(0.038, 0.014), axis, Vector3(x, -0.03, s * (half + 0.064)), 20))
-	StationKit.add_merged(belt, frame, paint)
-	StationKit.add_merged(belt, blocks, graphite)
-	StationKit.add_merged(belt, turning, steel)
+	# Frame, rolls, drums, head drive and tail take-up from Blender (tools/blender/conveyor.py), a kit built
+	# for a 0.52 m belt: narrower belts squeeze it across (rolls, drums and frames run along Z or are boxy;
+	# the take-up screws turn slightly oval), the motor only moves with its gearbox so it stays round.
+	var kit := StationModel.parts(CONVEYOR)
+	var zs := width / 0.52
+	var squeeze := Basis.from_scale(Vector3(1, 1, zs))
+	var spin := []
+	# One merged mesh for all stringer lengths, so the scan runs on across the splices.
+	var rails := []
+	var n := ceili((length + 0.3) / 1.0)
+	for i in n:
+		var run := minf(1.0, length + 0.3 - i)
+		rails.append(EnvMesh.piece(kit["cv_stringer"][0], Transform3D(Basis.from_scale(Vector3(run, 1, zs)), Vector3(-0.15 + i, 0, 0)), 0.1, Vector3.RIGHT))
+	StationKit.add_merged(belt, rails, paint)
+	var splices := []
+	for i in range(1, n):
+		splices.append(EnvMesh.piece(kit["cv_splice"][0], Transform3D(squeeze, Vector3(-0.15 + i, 0, 0)), 0.12))
+	StationKit.add_merged(belt, splices, paint)
+	var brackets := []
+	var sx := 0.3
+	while sx < length - 0.2:
+		brackets.append(EnvMesh.piece(kit["cv_bracket"][0], Transform3D(squeeze, Vector3(sx, 0, 0)), 0.2))
+		spin.append([_kit_spinner(belt, kit, "cv_roll", steel, Vector3(sx, 0.006, 0), squeeze), -1.0 / 0.03])
+		spin.append([_kit_spinner(belt, kit, "cv_roll", steel, Vector3(sx, -0.13, 0), squeeze), 1.0 / 0.03])
+		sx += 0.42
+	StationKit.add_merged(belt, brackets, graphite)
+	for at: float in [0.0, length]:
+		var d := _kit_spinner(belt, kit, "cv_drum", steel, Vector3(at, -0.03, 0), squeeze)
+		_kit(d, kit, "cv_lagging", black, Transform3D())
+		spin.append([d, -1.0 / 0.07])
+	# The drive sits at the loading end (the head end hangs over the furnace mouth, no place for a motor),
+	# turned round so the motor runs along the -Z side under the rail; the take-up goes to the head end.
+	var turn := Basis(Vector3.UP, PI)
+	_kit(belt, kit, "cv_tail", graphite, Transform3D(turn * squeeze, Vector3(length, 0, 0)))
+	_kit(belt, kit, "cv_head_cast", graphite, Transform3D(turn * squeeze, Vector3.ZERO))
+	_kit(belt, kit, "cv_head_steel", steel, Transform3D(turn * squeeze, Vector3.ZERO))
+	var gz := 0.39  # gearbox centre in the kit (its 0.26 half width + 0.13), squeezed with the rest
+	_kit(belt, kit, "cv_motor", black, Transform3D(turn, Vector3(0, 0, -(gz * zs - gz))))
+	belt.set_meta(&"spin", spin)
+	# The discharge lip at the head.
+	StationKit.add(belt, EnvMesh.box(Vector3(0.2, 0.012, width - 0.05), 0.004), steel, Transform3D(Basis(Vector3.BACK, -0.75), Vector3(length + 0.13, -0.06, 0)))
 	# Guard rails: round tube with bent ends on round posts.
 	for s: float in [-1.0, 1.0]:
 		var z := s * (half + 0.055)
@@ -432,16 +451,13 @@ static func conveyor(belt: Node3D, length: float, width: float) -> ShaderMateria
 		var mid := (from + length - 0.12) * 0.5
 		if length - from > 1.0:
 			StationKit.add(belt, pipe(PackedVector3Array([Vector3(mid, 0.06, z), Vector3(mid, 0.25, z)]), 0.012), yellow)
-	# Drive: gearbox on the head shaft, finned motor, terminal box, conduit.
-	var drive := [turned(motor(0.062, 0.23), Vector3.BACK, Vector3(length, -0.03, half + 0.17), 28)]
-	drive.append(EnvMesh.piece(EnvMesh.box(Vector3(0.08, 0.045, 0.08), 0.012, 2), Transform3D(Basis(), Vector3(length, 0.05, half + 0.28))))
-	StationKit.add_merged(belt, drive, black)
-	StationKit.add(belt, EnvMesh.box(Vector3(0.15, 0.16, 0.11), 0.028, 3), graphite, Transform3D(Basis(), Vector3(length, -0.03, half + 0.12)))
 	var rubber := StandardMaterial3D.new()
 	rubber.albedo_color = Color("#141416")
 	rubber.roughness = 0.75
-	StationKit.add(belt, hose(PackedVector3Array([Vector3(length - 0.04, 0.05, half + 0.28), Vector3(length - 0.16, 0.045, half + 0.26), Vector3(length - 0.3, -0.05, half + 0.12),
-		Vector3(length - 0.45, -0.14, half + 0.06), Vector3(length - 0.8, -0.15, half + 0.05)]), 0.014, 8), rubber)
+	# Conduit from the motor's terminal box along the channel.
+	var tb := Vector3(0.25, 0.048, -gz * zs)
+	StationKit.add(belt, hose(PackedVector3Array([tb, tb + Vector3(0.08, 0.0, 0.0), tb + Vector3(0.2, -0.1, 0.06), Vector3(0.55, -0.14, -half - 0.08),
+		Vector3(0.9, -0.15, -half - 0.06)]), 0.012, 8), rubber)
 	# Loading end: sloped skirt boards with rubber wipers keep the scrap on the belt.
 	var skirts := []
 	var wipers := []
@@ -452,24 +468,45 @@ static func conveyor(belt: Node3D, length: float, width: float) -> ShaderMateria
 		wipers.append(EnvMesh.piece(EnvMesh.box(Vector3(skirt_len - 0.03, 0.05, 0.007), 0.002), Transform3D(lean, Vector3(skirt_len * 0.5 + 0.06, 0.066, s * (half - 0.03)))))
 		for k in 3:
 			skirts.append(EnvMesh.piece(EnvMesh.box(Vector3(0.03, 0.06, 0.012), 0.003), Transform3D(lean, Vector3(0.12 + k * (skirt_len - 0.12) * 0.5, 0.095, s * (half - 0.012)))))
-		# Take-up screws at the tail keep the belt tight.
-		turning = [turned(drum(0.008, 0.2, 0.002), Vector3.RIGHT, Vector3(-0.22, -0.03, s * (half + 0.042)), 10),
-			turned(drum(0.016, 0.014, 0.003), Vector3.RIGHT, Vector3(-0.1, -0.03, s * (half + 0.042)), 6)]
-		StationKit.add_merged(belt, turning, steel)
 	StationKit.add_merged(belt, skirts, paint)
 	StationKit.add_merged(belt, wipers, rubber)
 	# Emergency stop on the walkway side, nip guard with warning stripes at the head drum.
 	var red := StationKit.metal("line_red", {steel_color = Color("#5a5d60"), paint = 0.95, paint_color = Color("#b3261c"), rust = 0.05, dents = 0.03, roughness_paint = 0.35, dust = 0.2})
-	StationKit.add(belt, EnvMesh.box(Vector3(0.08, 0.1, 0.05), 0.008, 2), yellow, Transform3D(Basis(), Vector3(0.34, -0.03, -(half + 0.045))))
+	StationKit.add(belt, EnvMesh.box(Vector3(0.08, 0.1, 0.05), 0.008, 2), yellow, Transform3D(Basis(), Vector3(0.62, -0.03, -(half + 0.045))))
 	StationKit.add_merged(belt, [turned(PackedVector2Array([Vector2(0, 0), Vector2(0.012, 0), Vector2(0.012, 0.012), Vector2(0.026, 0.014), Vector2(0.028, 0.022), Vector2(0.02, 0.03), Vector2(0, 0.032)]),
-		Vector3.FORWARD, Vector3(0.34, -0.02, -(half + 0.07)), 18)], red)
-	var guard := [EnvMesh.piece(EnvMesh.box(Vector3(0.26, 0.2, 0.006), 0.003), Transform3D(Basis(), Vector3(length + 0.01, -0.03, -(half + 0.07))))]
+		Vector3.FORWARD, Vector3(0.62, -0.02, -(half + 0.07)), 18)], red)
+	var guard := [EnvMesh.piece(EnvMesh.box(Vector3(0.26, 0.2, 0.006), 0.003), Transform3D(Basis(), Vector3(length + 0.01, -0.03, -(half + 0.075 * zs))))]
 	StationKit.add_merged(belt, guard, yellow)
 	var bars := []
 	for k in 4:
-		bars.append(EnvMesh.piece(EnvMesh.box(Vector3(0.03, 0.27, 0.002)), Transform3D(Basis(Vector3.BACK, 0.7), Vector3(length - 0.085 + k * 0.065, -0.03, -(half + 0.0745)))))
+		bars.append(EnvMesh.piece(EnvMesh.box(Vector3(0.03, 0.27, 0.002)), Transform3D(Basis(Vector3.BACK, 0.7), Vector3(length - 0.085 + k * 0.065, -0.03, -(half + 0.075 * zs + 0.0035)))))
 	StationKit.add_merged(belt, bars, black)
 	return mat
+
+
+static func _kit(parent: Node3D, kit: Dictionary, name: String, mat: Material, at: Transform3D) -> MeshInstance3D:
+	var part: Array = kit[name]
+	return StationKit.add(parent, part[0], mat, at * (part[1] as Transform3D))
+
+
+## A part that turns about its own Z axis (rolls, drums): a node on the axis holding the mesh.
+static func _kit_spinner(parent: Node3D, kit: Dictionary, name: String, mat: Material, at: Vector3, squeeze: Basis) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.position = at
+	parent.add_child(pivot)
+	var holder := Node3D.new()
+	holder.basis = squeeze
+	pivot.add_child(holder)
+	var node := Node3D.new()
+	holder.add_child(node)
+	StationKit.add(node, (kit[name] as Array)[0], mat)
+	return node
+
+
+## Turns the rolls and drums of a belt built by `conveyor` to match the belt travel `offset` (metres).
+static func spin_belt(belt: Node3D, offset: float) -> void:
+	for s: Array in belt.get_meta(&"spin", []):
+		(s[0] as Node3D).rotation.z = offset * float(s[1])
 
 
 ## Machine foot: threaded stem with a round pad (lathe profile from y=0).

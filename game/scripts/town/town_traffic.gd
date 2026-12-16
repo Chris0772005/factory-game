@@ -233,7 +233,7 @@ func _drive(car: Car, delta: float, people: Array, trucks: Array) -> void:
 	for node in people:
 		var rel := (node as Node3D).global_position - place
 		rel.y = 0.0
-		# The crew's own car (stage U22) is in the way with all its length and width.
+		# The crew's own car (stage U23) is in the way with all its length and width.
 		var half := OwnCar.BODY.x * 0.5 if node is OwnCar else 0.0
 		var wide := OwnCar.BODY.z * 0.5 if node is OwnCar else 0.0
 		var ahead := rel.dot(dir) - car.size.x * 0.5 - half

@@ -23,7 +23,7 @@ var grips: Array[Vector3] = []
 ## True when `grips` are two hand positions along one handle, [left, right]
 ## (the sledgehammer) rather than two handles either side of a load.
 var grips_on_handle := false
-## Sitting in a car (stage U22). The player puts the model's origin under the seat so that the hips,
+## Sitting in a car (stage U23). The player puts the model's origin under the seat so that the hips,
 ## sunk by SEAT_DROP, rest on the cushion; the back leans into the seat, both feet go by `seat_feet`
 ## (model space, m: up and forward) onto the floor of the footwell, and the hands onto `seat_hands`
 ## (left, right: the wheel) or, without, onto the thighs.

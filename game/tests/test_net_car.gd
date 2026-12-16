@@ -1,5 +1,5 @@
 extends Node
-## Two-process test of the crew's car (stage U22). Host: `-- --host --role=host --no-save`, client:
+## Two-process test of the crew's car (stage U23). Host: `-- --host --role=host --no-save`, client:
 ## `-- --join=127.0.0.1 --role=client --no-save`. The host buys the car; the mate gets in at the
 ## wheel and drives off on his machine: the host sees it move. The host gets in beside him and sits
 ## in the passenger seat on both sides. The mate brakes and gets out; the car stands still for both.

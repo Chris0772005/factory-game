@@ -239,7 +239,7 @@ def main():
     f = np.where(x < 2.0, whoop, warble)
     tone = signal.square(2 * np.pi * np.cumsum(f) / SR, 0.5)
     save("car_alarm", loopable(low(tone, 3200) * 0.6, 0.02), 0.55)
-    # The crew's own car (stage U22, appended): a door shutting (a dull thump of the panel and the
+    # The crew's own car (stage U23, appended): a door shutting (a dull thump of the panel and the
     # latch's click), the starter cranking until the engine catches, and the engine itself as a loop
     # of four cylinders firing (the game sets its pitch by the revs; the road comes from car_loop).
     d = 0.5
